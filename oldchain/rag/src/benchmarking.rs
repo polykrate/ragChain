@@ -1,0 +1,139 @@
+use super::*;
+use frame::{deps::frame_benchmarking::v2::*, prelude::*, traits::Currency};
+// Import vec! pour les benchmarks (recommandé par FRAME)
+use scale_info::prelude::vec;
+
+#[allow(unused)]
+use crate::Pallet as Rag;
+
+#[benchmarks]
+mod benchmarks {
+	use super::*;
+	use frame_system::RawOrigin;
+
+
+	#[benchmark]
+	fn store_metadata() {
+		let caller: T::AccountId = whitelisted_caller();
+		
+		// Setup: Ensure caller has enough balance to stake
+		let stake_amount = T::MinimumStake::get();
+		let _ = T::Currency::make_free_balance_be(&caller, stake_amount * 10u32.into());
+
+		// Prepare test data with BoundedVec
+		let instruction_cid = [1u8; 36];
+		let resource_cid = [2u8; 36];
+		let schema_cid = [3u8; 36];
+		let steps = BoundedVec::new(); // Empty steps for benchmark
+		let name = BoundedVec::try_from(b"Benchmark Test Entry".to_vec()).unwrap();
+		let description = BoundedVec::try_from(b"This is a benchmark test RAG entry.".to_vec()).unwrap();
+		let tags = {
+			let tag1 = BoundedVec::try_from(b"finance".to_vec()).unwrap();
+			let tag2 = BoundedVec::try_from(b"legal".to_vec()).unwrap();
+			BoundedVec::try_from(vec![tag1, tag2]).unwrap()
+		};
+
+		#[extrinsic_call]
+		store_metadata(
+			RawOrigin::Signed(caller),
+			instruction_cid,
+			resource_cid,
+			schema_cid,
+			steps.clone(),
+			name,
+			description,
+			tags,
+			None, // Use default TTL
+		);
+
+		// Verify the metadata was stored
+		let metadata_hash = Pallet::<T>::calculate_metadata_hash(&instruction_cid, &resource_cid, &schema_cid, &steps);
+		assert!(RagStorage::<T>::contains_key(&metadata_hash));
+	}
+
+	#[benchmark]
+	fn slash_metadata() {
+		let caller: T::AccountId = whitelisted_caller();
+		
+		// Setup: Ensure caller has enough balance and create metadata first
+		let stake_amount = T::MinimumStake::get();
+		let _ = T::Currency::make_free_balance_be(&caller, stake_amount * 10u32.into());
+
+		// Prepare test data with BoundedVec
+		let instruction_cid = [1u8; 36];
+		let resource_cid = [2u8; 36];
+		let schema_cid = [3u8; 36];
+		let steps = BoundedVec::new(); // Empty steps for benchmark
+		let name = BoundedVec::try_from(b"Benchmark Test Entry".to_vec()).unwrap();
+		let description = BoundedVec::try_from(b"This is a benchmark test RAG entry.".to_vec()).unwrap();
+		let tags = {
+			let tag = BoundedVec::try_from(b"test".to_vec()).unwrap();
+			BoundedVec::try_from(vec![tag]).unwrap()
+		};
+
+		// Setup: Store metadata first so we can slash it
+		let _ = Rag::<T>::store_metadata(
+			RawOrigin::Signed(caller.clone()).into(),
+			instruction_cid,
+			resource_cid,
+			schema_cid,
+			steps.clone(),
+			name,
+			description,
+			tags,
+			None,
+		);
+
+		let metadata_hash = Pallet::<T>::calculate_metadata_hash(&instruction_cid, &resource_cid, &schema_cid, &steps);
+
+		#[extrinsic_call]
+		slash_metadata(RawOrigin::Root, metadata_hash);
+
+		// Verify the metadata was removed
+		assert!(!RagStorage::<T>::contains_key(&metadata_hash));
+	}
+
+	#[benchmark]
+	fn remove_metadata() {
+		let caller: T::AccountId = whitelisted_caller();
+		
+		// Setup: Ensure caller has enough balance and create metadata first
+		let stake_amount = T::MinimumStake::get();
+		let _ = T::Currency::make_free_balance_be(&caller, stake_amount * 10u32.into());
+
+		// Prepare test data
+		let instruction_cid = [1u8; 36];
+		let resource_cid = [2u8; 36];
+		let schema_cid = [3u8; 36];
+		let steps = BoundedVec::new(); // Empty steps for benchmark
+		let name = BoundedVec::try_from(b"Benchmark Test Entry".to_vec()).unwrap();
+		let description = BoundedVec::try_from(b"This is a benchmark test RAG entry.".to_vec()).unwrap();
+		let tags = {
+			let tag = BoundedVec::try_from(b"test".to_vec()).unwrap();
+			BoundedVec::try_from(vec![tag]).unwrap()
+		};
+
+		// Setup: Store metadata first so we can remove it
+		let _ = Rag::<T>::store_metadata(
+			RawOrigin::Signed(caller.clone()).into(),
+			instruction_cid,
+			resource_cid,
+			schema_cid,
+			steps.clone(),
+			name,
+			description,
+			tags,
+			None,
+		);
+
+		let metadata_hash = Pallet::<T>::calculate_metadata_hash(&instruction_cid, &resource_cid, &schema_cid, &steps);
+
+		#[extrinsic_call]
+		remove_metadata(RawOrigin::Signed(caller.clone()), metadata_hash);
+
+		// Verify the metadata was removed
+		assert!(!RagStorage::<T>::contains_key(&metadata_hash));
+	}
+
+	impl_benchmark_test_suite!(Rag, crate::mock::new_test_ext(), crate::mock::Test);
+} 

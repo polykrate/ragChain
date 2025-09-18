@@ -1,0 +1,24 @@
+[package]
+name = "pallet-crypto-trail"
+description = "Crypto Trail pallet for storing encrypted CIDs with cryptographic proofs and signatures."
+version = "0.1.0"
+license = "Unlicense"
+authors = ["RagChain Team"]
+homepage = "https://github.com/ragchain/ragchain"
+repository = "https://github.com/ragchain/ragchain"
+edition = "2021"
+publish = false
+
+[package.metadata.docs.rs]
+targets = ["x86_64-unknown-linux-gnu"]
+
+[dependencies]
+codec = { features = ["derive"], workspace = true }
+frame = { workspace = true, features = ["experimental", "runtime"], default-features = false }
+scale-info = { features = ["derive"], workspace = true }
+
+[features]
+default = ["std"]
+runtime-benchmarks = ["frame/runtime-benchmarks"]
+std = ["codec/std", "frame/std", "scale-info/std"]
+try-runtime = ["frame/try-runtime"] 
