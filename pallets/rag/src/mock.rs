@@ -1,8 +1,9 @@
 use frame_support::{
 	derive_impl,
 	parameter_types,
-	traits::{ConstU32, ConstU64, Currency, ReservableCurrency, WithdrawReasons, ExistenceRequirement, BalanceStatus},
+	traits::{ConstU32, ConstU64, Currency, ReservableCurrency, WithdrawReasons, ExistenceRequirement, BalanceStatus, SignedImbalance},
 	weights::constants::RocksDbWeight,
+	dispatch::DispatchResult,
 };
 use frame_system::GenesisConfig;
 use sp_runtime::{
@@ -92,8 +93,8 @@ impl Currency<u64> for MockCurrency {
 	fn make_free_balance_be(
 		_who: &u64,
 		_balance: Self::Balance,
-	) -> frame::traits::SignedImbalance<Self::Balance, Self::PositiveImbalance> {
-		frame::traits::SignedImbalance::Positive(())
+	) -> SignedImbalance<Self::Balance, Self::PositiveImbalance> {
+		SignedImbalance::Positive(())
 	}
 }
 

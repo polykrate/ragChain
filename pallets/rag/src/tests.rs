@@ -1,5 +1,5 @@
 use crate::{mock::*, Error, Event};
-use frame_support::{assert_noop, assert_ok, traits::ReservableCurrency};
+use frame_support::{assert_noop, assert_ok, traits::ReservableCurrency, BoundedVec, traits::ConstU32};
 
 fn create_test_instruction_cid() -> [u8; 36] {
 	[1u8; 36] // Simple test instruction CID v1 (36 bytes)

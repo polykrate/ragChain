@@ -31,6 +31,7 @@ use sp_version::NativeVersion;
 #[cfg(any(feature = "std", test))]
 pub use sp_runtime::BuildStorage;
 
+pub mod apis;
 pub mod migrations;
 pub mod weights;
 
@@ -1414,6 +1415,39 @@ impl_runtime_apis! {
                 AccountId,
                 xcm_config::LocationToAccountId,
             >::convert_location(location)
+        }
+    }
+
+    impl crate::apis::RagApi<Block> for Runtime {
+        fn find_by_tags(
+            tags: alloc::vec::Vec<alloc::vec::Vec<u8>>
+        ) -> alloc::collections::BTreeMap<[u8; 32], alloc::vec::Vec<u8>> {
+            use parity_scale_codec::Encode;
+            use frame_support::BoundedVec;
+            use frame_support::traits::ConstU32;
+            use alloc::collections::BTreeMap;
+            
+            // Validate and filter input tags
+            let filtered_tags: alloc::vec::Vec<alloc::vec::Vec<u8>> = tags
+                .into_iter()
+                .filter(|tag| tag.len() <= 15)  // Filter out tags longer than 15 bytes
+                .take(10)                       // Limit to max 10 tags
+                .collect();
+            
+            // Convert to BoundedVec safely (we know they're valid now)
+            let bounded_tags: BoundedVec<BoundedVec<u8, ConstU32<15>>, ConstU32<10>> = 
+                filtered_tags
+                    .into_iter()
+                    .filter_map(|tag| BoundedVec::try_from(tag).ok())  // Convert each tag
+                    .collect::<alloc::vec::Vec<_>>()
+                    .try_into()
+                    .unwrap_or_default();  // If conversion fails, return empty BoundedVec
+            
+            // Call pallet function with validated bounded tags
+            Rag::find_by_all_tags(&bounded_tags)
+                .into_iter()
+                .map(|(hash, metadata)| (hash, metadata.encode()))
+                .collect::<BTreeMap<[u8; 32], alloc::vec::Vec<u8>>>()
         }
     }
 }
