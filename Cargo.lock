@@ -2466,6 +2466,7 @@ dependencies = [
  "pallet-author-inherent",
  "pallet-balances",
  "pallet-cc-authorities-noting",
+ "pallet-crypto-trail",
  "pallet-foreign-asset-creator",
  "pallet-maintenance-mode",
  "pallet-message-queue",
@@ -2475,6 +2476,7 @@ dependencies = [
  "pallet-ocw-testing",
  "pallet-pki",
  "pallet-proxy",
+ "pallet-rag",
  "pallet-root-testing",
  "pallet-session",
  "pallet-sudo",
@@ -9923,6 +9925,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "pallet-crypto-trail"
+version = "0.1.0"
+dependencies = [
+ "frame-benchmarking",
+ "frame-support",
+ "frame-system",
+ "frame-try-runtime",
+ "log",
+ "parity-scale-codec",
+ "scale-info",
+ "sp-core",
+ "sp-io",
+ "sp-runtime",
+]
+
+[[package]]
 name = "pallet-data-preservers"
 version = "0.1.0"
 dependencies = [
@@ -10904,6 +10922,22 @@ dependencies = [
  "parity-scale-codec",
  "polkadot-sdk-frame",
  "scale-info",
+]
+
+[[package]]
+name = "pallet-rag"
+version = "0.1.0"
+dependencies = [
+ "frame-benchmarking",
+ "frame-support",
+ "frame-system",
+ "frame-try-runtime",
+ "log",
+ "parity-scale-codec",
+ "scale-info",
+ "sp-core",
+ "sp-io",
+ "sp-runtime",
 ]
 
 [[package]]

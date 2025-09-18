@@ -694,6 +694,17 @@ parameter_types! {
     pub const PkiMinimumStake: Balance = 1000 * UNIT; // 1000 units as anti-spam stake
     pub const PkiDefaultTtl: BlockNumber = 7 * DAYS; // 7 days TTL by default
     pub const PkiMaxAccountsPerCleanup: u32 = 50; // Max accounts to clean up per block
+    
+
+    
+    // Crypto Trail pallet constants
+    pub const CryptoTrailDefaultTtl: BlockNumber = 30 * DAYS; // 30 days TTL by default
+    pub const CryptoTrailExtensionPeriod: BlockNumber = 180 * DAYS; // 6 months extension
+    
+    // RAG pallet constants
+    pub const RagMinimumStake: Balance = 500 * UNIT; // 500 units for RAG metadata
+    pub const RagDefaultTtl: BlockNumber = 90 * DAYS; // 90 days TTL for RAG metadata
+    pub const RagTreasuryAccount: AccountId = AccountId::new([0u8; 32]); // Treasury account for RAG
 }
 
 impl pallet_multisig::Config for Runtime {
@@ -714,6 +725,22 @@ impl pallet_pki::Config for Runtime {
     type DefaultTtl = PkiDefaultTtl;
     type MinimumStake = PkiMinimumStake;
     type MaxAccountsPerCleanup = PkiMaxAccountsPerCleanup;
+}
+
+impl pallet_crypto_trail::Config for Runtime {
+    type RuntimeEvent = RuntimeEvent;
+    type WeightInfo = ();
+    type DefaultTtl = CryptoTrailDefaultTtl;
+    type ExtensionPeriod = CryptoTrailExtensionPeriod;
+}
+
+impl pallet_rag::Config for Runtime {
+    type RuntimeEvent = RuntimeEvent;
+    type WeightInfo = ();
+    type Currency = Balances;
+    type MinimumStake = RagMinimumStake;
+    type DefaultTtl = RagDefaultTtl;
+    type TreasuryAccount = RagTreasuryAccount;
 }
 
 impl frame_system::offchain::SigningTypes for Runtime {
@@ -829,6 +856,8 @@ construct_runtime!(
         // Other utilities
         Multisig: pallet_multisig = 16,
         Pki: pallet_pki = 17,
+        CryptoTrail: pallet_crypto_trail = 18,
+        Rag: pallet_rag = 19,
 
         // ContainerChain Author Verification
         AuthoritiesNoting: pallet_cc_authorities_noting = 50,
@@ -869,6 +898,8 @@ mod benches {
         [pallet_multiblock_migrations, MultiBlockMigrations]
         [pallet_multisig, Multisig]
         [pallet_pki, Pki]
+        [pallet_crypto_trail, CryptoTrail]
+        [pallet_rag, Rag]
         [pallet_cc_authorities_noting, AuthoritiesNoting]
         [pallet_author_inherent, AuthorInherent]
         [cumulus_pallet_xcmp_queue, XcmpQueue]

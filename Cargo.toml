@@ -92,6 +92,8 @@ pallet-invulnerables = { path = "pallets/invulnerables", default-features = fals
 pallet-ocw-testing = { path = "pallets/ocw-testing", default-features = false }
 pallet-outbound-message-commitment-recorder = { path = "pallets/oubound-message-commitment-recorder", default-features = false }
 pallet-pki = { path = "pallets/pki", default-features = false }
+pallet-crypto-trail = { path = "pallets/crypto-trail", default-features = false }
+pallet-rag = { path = "pallets/rag", default-features = false }
 pallet-pooled-staking = { path = "pallets/pooled-staking", default-features = false }
 pallet-registrar = { path = "pallets/registrar", default-features = false }
 pallet-registrar-runtime-api = { path = "pallets/registrar/runtime-api", default-features = false }

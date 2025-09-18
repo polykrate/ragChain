@@ -110,6 +110,8 @@ pallet-ocw-testing = { workspace = true }
 
 # PKI pallet
 pallet-pki = { workspace = true }
+pallet-crypto-trail = { workspace = true }
+pallet-rag = { workspace = true }
 
 [build-dependencies]
 substrate-wasm-builder = { workspace = true }
@@ -151,6 +153,8 @@ std = [
 	"pallet-multisig/std",
 	"pallet-ocw-testing/std",
 	"pallet-pki/std",
+	"pallet-crypto-trail/std",
+	"pallet-rag/std",
 	"pallet-proxy/std",
 	"pallet-root-testing/std",
 	"pallet-session/std",
@@ -219,6 +223,8 @@ runtime-benchmarks = [
 	"pallet-multiblock-migrations/runtime-benchmarks",
 	"pallet-multisig/runtime-benchmarks",
 	"pallet-pki/runtime-benchmarks",
+	"pallet-crypto-trail/runtime-benchmarks",
+	"pallet-rag/runtime-benchmarks",
 	"pallet-proxy/runtime-benchmarks",
 	"pallet-sudo/runtime-benchmarks",
 	"pallet-timestamp/runtime-benchmarks",
@@ -266,6 +272,8 @@ try-runtime = [
 	"pallet-multisig/try-runtime",
 	"pallet-ocw-testing/try-runtime",
 	"pallet-pki/try-runtime",
+	"pallet-crypto-trail/try-runtime",
+	"pallet-rag/try-runtime",
 	"pallet-proxy/try-runtime",
 	"pallet-root-testing/try-runtime",
 	"pallet-session/try-runtime",
