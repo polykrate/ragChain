@@ -690,21 +690,27 @@ parameter_types! {
     pub const DepositFactor: Balance = currency::deposit(0, 32);
     pub const MaxSignatories: u32 = 100;
     
-    // PKI pallet constants
-    pub const PkiMinimumStake: Balance = 1000 * UNIT; // 1000 units as anti-spam stake
-    pub const PkiDefaultTtl: BlockNumber = 7 * DAYS; // 7 days TTL by default
-    pub const PkiMaxAccountsPerCleanup: u32 = 50; // Max accounts to clean up per block
+    // PKI pallet constants (preserved from original runtime)
+    pub const PkiMinimumStake: Balance = 60 * MICROUNIT; // 0.06 DOT (proportional to data size)
+    pub const PkiDefaultTtl: BlockNumber = 24 * HOURS; // 24 hours default TTL
+    pub const PkiMaxAccountsPerCleanup: u32 = 1000; // Max accounts to clean up per block
     
 
     
-    // Crypto Trail pallet constants
-    pub const CryptoTrailDefaultTtl: BlockNumber = 30 * DAYS; // 30 days TTL by default
-    pub const CryptoTrailExtensionPeriod: BlockNumber = 180 * DAYS; // 6 months extension
+    // Crypto Trail pallet constants (preserved from original runtime)  
+    pub const CryptoTrailDefaultTtl: BlockNumber = 30 * DAYS; // 1 month default TTL
+    pub const CryptoTrailExtensionPeriod: BlockNumber = 6 * 30 * DAYS; // 6 months extension
     
-    // RAG pallet constants
-    pub const RagMinimumStake: Balance = 500 * UNIT; // 500 units for RAG metadata
+    // RAG pallet constants (preserved from original runtime)
+    pub const RagMinimumStake: Balance = 120_000_000_000; // 0.12 DOT (120 * UNIT / 1000)  
     pub const RagDefaultTtl: BlockNumber = 90 * DAYS; // 90 days TTL for RAG metadata
-    pub const RagTreasuryAccount: AccountId = AccountId::new([0u8; 32]); // Treasury account for RAG
+    /// Treasury account for receiving slashed RAG funds (from original runtime)
+    pub const RagTreasuryAccount: AccountId = AccountId::new([
+        0x6d, 0x6f, 0x64, 0x6c, 0x70, 0x79, 0x2f, 0x74, // "modlpy/t"
+        0x72, 0x73, 0x72, 0x79, 0x00, 0x00, 0x00, 0x00, // "rsry" + padding
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // zero padding
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // zero padding
+    ]);
 }
 
 impl pallet_multisig::Config for Runtime {
