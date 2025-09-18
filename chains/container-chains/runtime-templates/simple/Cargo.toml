@@ -108,6 +108,9 @@ frame-try-runtime = { workspace = true, optional = true }
 # Off-chain workers (testing)
 pallet-ocw-testing = { workspace = true }
 
+# PKI pallet
+pallet-pki = { workspace = true }
+
 [build-dependencies]
 substrate-wasm-builder = { workspace = true }
 
@@ -147,6 +150,7 @@ std = [
 	"pallet-multiblock-migrations/std",
 	"pallet-multisig/std",
 	"pallet-ocw-testing/std",
+	"pallet-pki/std",
 	"pallet-proxy/std",
 	"pallet-root-testing/std",
 	"pallet-session/std",
@@ -214,6 +218,7 @@ runtime-benchmarks = [
 	"pallet-migrations/runtime-benchmarks",
 	"pallet-multiblock-migrations/runtime-benchmarks",
 	"pallet-multisig/runtime-benchmarks",
+	"pallet-pki/runtime-benchmarks",
 	"pallet-proxy/runtime-benchmarks",
 	"pallet-sudo/runtime-benchmarks",
 	"pallet-timestamp/runtime-benchmarks",
@@ -260,6 +265,7 @@ try-runtime = [
 	"pallet-multiblock-migrations/try-runtime",
 	"pallet-multisig/try-runtime",
 	"pallet-ocw-testing/try-runtime",
+	"pallet-pki/try-runtime",
 	"pallet-proxy/try-runtime",
 	"pallet-root-testing/try-runtime",
 	"pallet-session/try-runtime",

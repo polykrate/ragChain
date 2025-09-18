@@ -2473,6 +2473,7 @@ dependencies = [
  "pallet-migrations 10.1.0",
  "pallet-multisig",
  "pallet-ocw-testing",
+ "pallet-pki",
  "pallet-proxy",
  "pallet-root-testing",
  "pallet-session",
@@ -10839,6 +10840,22 @@ dependencies = [
  "scale-info",
  "serde",
  "sp-core",
+ "sp-runtime",
+]
+
+[[package]]
+name = "pallet-pki"
+version = "0.1.0"
+dependencies = [
+ "frame-benchmarking",
+ "frame-support",
+ "frame-system",
+ "frame-try-runtime",
+ "log",
+ "parity-scale-codec",
+ "scale-info",
+ "sp-core",
+ "sp-io",
  "sp-runtime",
 ]
 
