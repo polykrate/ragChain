@@ -18,7 +18,7 @@ mod benchmarks {
 		let ephemeral_pubkey = [2u8; 32];
 		let cid_nonce = [3u8; 12];
 		let content_nonce = [4u8; 12];
-		let coordination_hash = [5u8; 32];
+		let content_hash = [5u8; 32];
 		let substrate_signature = [6u8; 64];
 
 		#[extrinsic_call]
@@ -28,12 +28,12 @@ mod benchmarks {
 			ephemeral_pubkey,
 			cid_nonce,
 			content_nonce,
-			coordination_hash,
+			content_hash,
 			substrate_signature,
 		);
 
 		// Verify the trail was stored
-		assert!(CryptoTrails::<T>::contains_key(&coordination_hash));
+		assert!(CryptoTrails::<T>::contains_key(&content_hash));
 	}
 
 	#[benchmark]
@@ -45,7 +45,7 @@ mod benchmarks {
 		let ephemeral_pubkey = [2u8; 32];
 		let cid_nonce = [3u8; 12];
 		let content_nonce = [4u8; 12];
-		let coordination_hash = [5u8; 32];
+		let content_hash = [5u8; 32];
 		let substrate_signature = [6u8; 64];
 
 		// Setup: store trail first
@@ -55,15 +55,15 @@ mod benchmarks {
 			ephemeral_pubkey,
 			cid_nonce,
 			content_nonce,
-			coordination_hash,
+			content_hash,
 			substrate_signature
 		);
 
 		#[extrinsic_call]
-		extend_trail(RawOrigin::Signed(caller.clone()), coordination_hash);
+		extend_trail(RawOrigin::Signed(caller.clone()), content_hash);
 
 		// Verify trail still exists and has been extended
-		assert!(CryptoTrails::<T>::contains_key(&coordination_hash));
+		assert!(CryptoTrails::<T>::contains_key(&content_hash));
 	}
 
 	#[benchmark]
@@ -75,7 +75,7 @@ mod benchmarks {
 		let ephemeral_pubkey = [2u8; 32];
 		let cid_nonce = [3u8; 12];
 		let content_nonce = [4u8; 12];
-		let coordination_hash = [5u8; 32];
+		let content_hash = [5u8; 32];
 		let substrate_signature = [6u8; 64];
 
 		// Setup: store trail first
@@ -85,15 +85,15 @@ mod benchmarks {
 			ephemeral_pubkey,
 			cid_nonce,
 			content_nonce,
-			coordination_hash,
+			content_hash,
 			substrate_signature
 		);
 
 		#[extrinsic_call]
-		ping_trail(RawOrigin::Signed(caller.clone()), coordination_hash);
+		ping_trail(RawOrigin::Signed(caller.clone()), content_hash);
 
 		// Verify trail still exists
-		assert!(CryptoTrails::<T>::contains_key(&coordination_hash));
+		assert!(CryptoTrails::<T>::contains_key(&content_hash));
 	}
 
 	impl_benchmark_test_suite!(CryptoTrail, crate::mock::new_test_ext(), crate::mock::Test);

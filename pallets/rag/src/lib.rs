@@ -29,6 +29,12 @@ mod mock;
 #[cfg(test)]
 mod tests;
 
+#[cfg(test)]
+mod diagnostic_tests;
+
+#[cfg(test)]
+mod problem_demonstration;
+
 pub mod weights;
 
 #[cfg(feature = "runtime-benchmarks")]
@@ -39,7 +45,7 @@ pub mod pallet {
 	use frame_support::{
 		dispatch::DispatchResult,
 		pallet_prelude::*,
-		traits::{Currency, ReservableCurrency, Get, StorageVersion, ExistenceRequirement},
+		traits::{Currency, ReservableCurrency, Get, StorageVersion},
 	};
 	use frame_system::pallet_prelude::*;
 	use sp_io::hashing::blake2_256;
@@ -182,6 +188,8 @@ pub mod pallet {
 		InsufficientBalance,
 		/// Only the publisher can perform this action
 		NotPublisher,
+		/// TTL would cause block number overflow
+		TtlTooLarge,
 	}
 
 	#[pallet::hooks]
@@ -189,13 +197,13 @@ pub mod pallet {
 		fn on_initialize(block_number: BlockNumberFor<T>) -> Weight {
 			// Clean up expired metadata with dynamic weight calculation
 			let hashes_count = TtlCleanup::<T>::get(block_number)
-				.map(|hashes| hashes.len() as u64)
+				.map(|hashes| hashes.len() as u32)
 				.unwrap_or(0);
 			
 			Self::cleanup_expired_metadata(block_number);
 			
-			// Weight: base cost + per metadata hash cleanup cost
-			Weight::from_parts(10_000 + (hashes_count * 50_000), 0)
+			// Use WeightInfo for proper weight calculation
+			T::WeightInfo::on_initialize_cleanup(hashes_count)
 		}
 	}
 
@@ -226,7 +234,9 @@ pub mod pallet {
 		// Calculate expiration block
 		let ttl_duration = ttl.unwrap_or(T::DefaultTtl::get());
 		ensure!(ttl_duration > Zero::zero(), Error::<T>::TtlTooSmall);
-		let expires_at = current_block + ttl_duration;
+		let expires_at = current_block
+			.checked_add(&ttl_duration)
+			.ok_or(Error::<T>::TtlTooLarge)?;
 
 		// Check if metadata with this hash already exists
 		ensure!(
@@ -246,6 +256,9 @@ pub mod pallet {
 		T::Currency::reserve(&who, stake_amount)
 			.map_err(|_| Error::<T>::InsufficientBalance)?;
 
+		// Clone who only once for both metadata and event
+		let publisher = who.clone();
+
 		let metadata = RagMetadata {
 			instruction_cid,
 			resource_cid,
@@ -254,7 +267,7 @@ pub mod pallet {
 			created_at: current_block,
 			expires_at,
 			staked_amount: stake_amount,
-			publisher: who.clone(),
+			publisher: publisher.clone(),
 			name,
 			description,
 			tags,
@@ -272,7 +285,7 @@ pub mod pallet {
 			instruction_cid,
 			resource_cid,
 			schema_cid,
-			publisher: who,
+			publisher,
 			staked_amount: stake_amount,
 			expires_at,
 		});
@@ -338,13 +351,13 @@ pub mod pallet {
 		let slashed_amount = metadata.staked_amount;
 		let treasury_account = T::TreasuryAccount::get();
 		
-		// Unreserve from publisher and transfer to treasury
-		let unreserved = T::Currency::unreserve(&metadata.publisher, slashed_amount);
-		T::Currency::transfer(
+		// Slash reserved funds directly to treasury using repatriate_reserved
+		// This is safer and atomic, avoiding issues with unreserve + transfer
+		let _remaining = T::Currency::repatriate_reserved(
 			&metadata.publisher,
 			&treasury_account,
-			unreserved,
-			ExistenceRequirement::AllowDeath,
+			slashed_amount,
+			frame_support::traits::BalanceStatus::Free,
 		)?;
 
 		// Remove from storage
@@ -365,7 +378,7 @@ pub mod pallet {
 		Self::deposit_event(Event::MetadataSlashed {
 			metadata_hash,
 			publisher: metadata.publisher,
-			slashed_amount: unreserved,
+			slashed_amount,
 		});
 
 		Ok(().into())
@@ -469,6 +482,11 @@ pub mod pallet {
 		/// Find RAG metadata by multiple tags with AND logic
 		/// Returns up to 10 results that contain ALL of the specified tags
 		/// 
+		/// **IMPORTANT**: This function iterates over storage and is expensive!
+		/// - Scans maximum 1000 entries to prevent DoS attacks
+		/// - Returns up to 10 results
+		/// - Consider using off-chain RPC for large-scale searches
+		/// 
 		/// # Arguments
 		/// * `required_tags` - A bounded vector of up to 10 tags that must all be present
 		/// 
@@ -482,14 +500,16 @@ pub mod pallet {
 				return Vec::new();
 			}
 
+			// Protection DoS: scan max 1000 items total
 			RagStorage::<T>::iter()
+				.take(1000) // Limit total iteration to prevent DoS
 				.filter(|(_, metadata)| {
 					// Check if ALL required tags are present in the metadata tags
 					required_tags.iter().all(|required_tag| {
 						metadata.tags.iter().any(|tag| tag == required_tag)
 					})
 				})
-				.take(10) // Limite aux 10 premiers résultats et arrête l'itération
+				.take(10) // Return max 10 results
 				.collect()
 		}
 		

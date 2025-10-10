@@ -567,3 +567,12 @@ lto = true
 [profile.release]
 opt-level = 3
 panic = "unwind"
+
+# Profil optimisé pour taille minimale du runtime WASM
+[profile.size-optimized]
+inherits = "release"
+opt-level = "z"       # Optimise pour la taille (au lieu de la vitesse)
+lto = "fat"          # Link Time Optimization maximum
+codegen-units = 1    # Optimisation cross-function maximale  
+panic = "abort"      # Supprime le code d'unwinding (plus petit)
+strip = "symbols"    # Supprime tous les symboles de debug

@@ -239,8 +239,8 @@ impl_opaque_keys! {
 
 #[sp_version::runtime_version]
 pub const VERSION: RuntimeVersion = RuntimeVersion {
-    spec_name: Cow::Borrowed("container-chain-template"),
-    impl_name: Cow::Borrowed("container-chain-template"),
+    spec_name: Cow::Borrowed("ragchain"),
+    impl_name: Cow::Borrowed("ragchain"),
     authoring_version: 1,
     spec_version: 1600,
     impl_version: 0,
@@ -691,21 +691,21 @@ parameter_types! {
     pub const DepositFactor: Balance = currency::deposit(0, 32);
     pub const MaxSignatories: u32 = 100;
     
-    // PKI pallet constants (preserved from original runtime)
-    pub const PkiMinimumStake: Balance = 60 * MICROUNIT; // 0.06 DOT (proportional to data size)
-    pub const PkiDefaultTtl: BlockNumber = 24 * HOURS; // 24 hours default TTL
+    // PKI pallet constants - TESTNET VALUES (lower stakes for easier testing)
+    pub const PkiMinimumStake: Balance = 10 * MICROUNIT; // 0.00001 token (reduced for testnet)
+    pub const PkiDefaultTtl: BlockNumber = 6 * HOURS; // 6 hours for faster testing
     pub const PkiMaxAccountsPerCleanup: u32 = 1000; // Max accounts to clean up per block
     
 
     
-    // Crypto Trail pallet constants (preserved from original runtime)  
-    pub const CryptoTrailDefaultTtl: BlockNumber = 30 * DAYS; // 1 month default TTL
-    pub const CryptoTrailExtensionPeriod: BlockNumber = 6 * 30 * DAYS; // 6 months extension
+    // Crypto Trail pallet constants - TESTNET VALUES (shorter TTL for testing)
+    pub const CryptoTrailDefaultTtl: BlockNumber = 7 * DAYS; // 1 week default (reduced from 1 month)
+    pub const CryptoTrailExtensionPeriod: BlockNumber = 30 * DAYS; // 1 month extension (reduced from 6 months)
     
-    // RAG pallet constants (preserved from original runtime)
-    pub const RagMinimumStake: Balance = 120_000_000_000; // 0.12 DOT (120 * UNIT / 1000)  
-    pub const RagDefaultTtl: BlockNumber = 90 * DAYS; // 90 days TTL for RAG metadata
-    /// Treasury account for receiving slashed RAG funds (from original runtime)
+    // RAG pallet constants - TESTNET VALUES (lower stake for easier testing)
+    pub const RagMinimumStake: Balance = 10_000_000_000; // 0.01 token (reduced for testnet from 0.12)
+    pub const RagDefaultTtl: BlockNumber = 30 * DAYS; // 30 days TTL (reduced from 90 days)
+    /// Treasury account for receiving slashed RAG funds
     pub const RagTreasuryAccount: AccountId = AccountId::new([
         0x6d, 0x6f, 0x64, 0x6c, 0x70, 0x79, 0x2f, 0x74, // "modlpy/t"
         0x72, 0x73, 0x72, 0x79, 0x00, 0x00, 0x00, 0x00, // "rsry" + padding

@@ -34,7 +34,7 @@ pub const ORCHESTRATOR: ParaId = ParaId::new(1000);
 pub fn development_config(para_id: ParaId, boot_nodes: Vec<String>) -> ChainSpec {
     // Give your base currency a unit name and decimal places
     let mut properties = sc_chain_spec::Properties::new();
-    properties.insert("tokenSymbol".into(), "UNIT".into());
+    properties.insert("tokenSymbol".into(), "RAG".into());
     properties.insert("tokenDecimals".into(), 12.into());
     properties.insert("ss58Format".into(), 42.into());
     properties.insert("isEthereum".into(), false.into());
@@ -58,8 +58,8 @@ pub fn development_config(para_id: ParaId, boot_nodes: Vec<String>) -> ChainSpec
             para_id: para_id.into(),
         },
     )
-    .with_name("Development")
-    .with_id("dev")
+    .with_name("RagChain Development")
+    .with_id("ragchain-dev")
     .with_chain_type(ChainType::Development)
     .with_genesis_config(testnet_genesis(
         default_funded_accounts.clone(),
@@ -74,11 +74,11 @@ pub fn development_config(para_id: ParaId, boot_nodes: Vec<String>) -> ChainSpec
 pub fn local_testnet_config(para_id: ParaId, boot_nodes: Vec<String>) -> ChainSpec {
     // Give your base currency a unit name and decimal places
     let mut properties = sc_chain_spec::Properties::new();
-    properties.insert("tokenSymbol".into(), "UNIT".into());
+    properties.insert("tokenSymbol".into(), "RAG".into());
     properties.insert("tokenDecimals".into(), 12.into());
     properties.insert("ss58Format".into(), 42.into());
     properties.insert("isEthereum".into(), false.into());
-    let protocol_id = format!("container-chain-{}", para_id);
+    let protocol_id = format!("ragchain-{}", para_id);
 
     let mut default_funded_accounts = pre_funded_accounts();
     default_funded_accounts.sort();
@@ -99,8 +99,8 @@ pub fn local_testnet_config(para_id: ParaId, boot_nodes: Vec<String>) -> ChainSp
             para_id: para_id.into(),
         },
     )
-    .with_name(&format!("Simple Container {}", para_id))
-    .with_id(&format!("simple_container_{}", para_id))
+    .with_name(&format!("RagChain Testnet {}", para_id))
+    .with_id(&format!("ragchain_testnet_{}", para_id))
     .with_chain_type(ChainType::Local)
     .with_genesis_config(testnet_genesis(
         default_funded_accounts.clone(),

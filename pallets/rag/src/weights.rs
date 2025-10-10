@@ -36,6 +36,7 @@ pub trait WeightInfo {
 	fn store_metadata() -> Weight;
 	fn slash_metadata() -> Weight;
 	fn remove_metadata() -> Weight;
+	fn on_initialize_cleanup(n: u32) -> Weight;
 }
 
 /// Weights for `pallet_rag` using the Substrate node and recommended hardware.
@@ -80,6 +81,19 @@ impl<T: frame_system::Config> WeightInfo for SubstrateWeight<T> {
 			.saturating_add(T::DbWeight::get().reads(2_u64))
 			.saturating_add(T::DbWeight::get().writes(2_u64))
 	}
+	/// Storage: `Rag::TtlCleanup` (r:1 w:1)
+	/// Proof: `Rag::TtlCleanup` (`max_values`: None, `max_size`: Some(32022), added: 34497, mode: `MaxEncodedLen`)
+	/// Storage: `Rag::RagStorage` (r:n w:n)
+	/// Proof: `Rag::RagStorage` (`max_values`: None, `max_size`: Some(2776), added: 5251, mode: `MaxEncodedLen`)
+	fn on_initialize_cleanup(n: u32) -> Weight {
+		// Base cost for reading TtlCleanup + per-item cleanup cost
+		Weight::from_parts(10_000, 0)
+			.saturating_add(Weight::from_parts(50_000u64.saturating_mul(n as u64), 0))
+			.saturating_add(T::DbWeight::get().reads(1))
+			.saturating_add(T::DbWeight::get().reads(n as u64))
+			.saturating_add(T::DbWeight::get().writes(1))
+			.saturating_add(T::DbWeight::get().writes(n as u64))
+	}
 }
 
 // For backwards compatibility and tests.
@@ -122,5 +136,18 @@ impl WeightInfo for () {
 		Weight::from_parts(144_089_000, 35487)
 			.saturating_add(RocksDbWeight::get().reads(2_u64))
 			.saturating_add(RocksDbWeight::get().writes(2_u64))
+	}
+	/// Storage: `Rag::TtlCleanup` (r:1 w:1)
+	/// Proof: `Rag::TtlCleanup` (`max_values`: None, `max_size`: Some(32022), added: 34497, mode: `MaxEncodedLen`)
+	/// Storage: `Rag::RagStorage` (r:n w:n)
+	/// Proof: `Rag::RagStorage` (`max_values`: None, `max_size`: Some(2776), added: 5251, mode: `MaxEncodedLen`)
+	fn on_initialize_cleanup(n: u32) -> Weight {
+		// Base cost for reading TtlCleanup + per-item cleanup cost
+		Weight::from_parts(10_000, 0)
+			.saturating_add(Weight::from_parts(50_000u64.saturating_mul(n as u64), 0))
+			.saturating_add(RocksDbWeight::get().reads(1))
+			.saturating_add(RocksDbWeight::get().reads(n as u64))
+			.saturating_add(RocksDbWeight::get().writes(1))
+			.saturating_add(RocksDbWeight::get().writes(n as u64))
 	}
 }
