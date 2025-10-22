@@ -1,6 +1,7 @@
 use super::*;
 use frame_benchmarking::v2::*;
-use frame_support::traits::Currency;
+use frame_support::traits::{Currency, Get};
+use frame_support::BoundedVec;
 // Import vec! pour les benchmarks (recommandé par FRAME)
 use scale_info::prelude::vec;
 
@@ -59,6 +60,10 @@ mod benchmarks {
 		// Setup: Ensure caller has enough balance and create metadata first
 		let stake_amount = T::MinimumStake::get();
 		let _ = T::Currency::make_free_balance_be(&caller, stake_amount * 10u32.into());
+
+		// Setup: Ensure treasury account exists (required for slash to transfer stake)
+		let treasury_account = T::TreasuryAccount::get();
+		let _ = T::Currency::make_free_balance_be(&treasury_account, stake_amount);
 
 		// Prepare test data with BoundedVec
 		let instruction_cid = [1u8; 36];

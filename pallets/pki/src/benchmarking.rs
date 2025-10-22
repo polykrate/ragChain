@@ -2,7 +2,7 @@
 
 use super::*;
 use frame_benchmarking::v2::*;
-use frame_support::traits::Currency;
+use frame_support::traits::{Currency, Get};
 
 #[allow(unused)]
 use crate::Pallet as PKI;
