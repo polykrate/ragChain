@@ -1,22 +1,39 @@
 use crate::{mock::*, Event};
 use frame_support::{assert_noop, assert_ok};
+use sp_core::{crypto::Pair, sr25519};
+use sp_runtime::AccountId32;
 
-	#[test]
-	fn store_trail_works() {
-		new_test_ext().execute_with(|| {
-			System::set_block_number(1);
-			
-			let account = 1u64;
-			let content_cid = [1u8; 36];
-			let encrypted_cid = [2u8; 52];
-			let ephemeral_pubkey = [3u8; 32];
-			let cid_nonce = [4u8; 12];
-			let content_nonce = [5u8; 12];
-			let substrate_signature = [6u8; 64];
+// Helper function to create Alice's account and sign a message
+fn alice_account_and_sign(content_cid: &[u8; 36]) -> (AccountId32, [u8; 64]) {
+	let alice_pair = sr25519::Pair::from_string("//Alice", None).unwrap();
+	let alice_public = alice_pair.public();
+	let alice_account: AccountId32 = alice_public.into();
+	
+	// Create the wrapped message that signRaw() would produce
+	let wrapped_message = [b"<Bytes>".as_ref(), &content_cid[..], b"</Bytes>".as_ref()].concat();
+	
+	// Sign with Alice's keypair
+	let signature = alice_pair.sign(&wrapped_message);
+	let substrate_signature: [u8; 64] = signature.0;
+	
+	(alice_account, substrate_signature)
+}
+
+#[test]
+fn store_trail_works() {
+	new_test_ext().execute_with(|| {
+		System::set_block_number(1);
+		
+		let content_cid = [1u8; 36];
+		let (account, substrate_signature) = alice_account_and_sign(&content_cid);
+		let encrypted_cid = [2u8; 52];
+		let ephemeral_pubkey = [3u8; 32];
+		let cid_nonce = [4u8; 12];
+		let content_nonce = [5u8; 12];
 
 		// Store crypto trail
 		assert_ok!(CryptoTrail::store_trail(
-			RuntimeOrigin::signed(account),
+			RuntimeOrigin::signed(account.clone()),
 			content_cid,
 			encrypted_cid,
 			ephemeral_pubkey,
@@ -55,18 +72,17 @@ fn store_trail_duplicate_cid_fails() {
 	new_test_ext().execute_with(|| {
 		System::set_block_number(1);
 		
-		let account = 1u64;
 		let content_cid = [1u8; 36]; // Same CID for both
+		let (account, substrate_signature) = alice_account_and_sign(&content_cid);
 		let encrypted_cid1 = [2u8; 52];
 		let encrypted_cid2 = [7u8; 52];
 		let ephemeral_pubkey = [3u8; 32];
 		let cid_nonce = [4u8; 12];
 		let content_nonce = [5u8; 12];
-		let substrate_signature = [6u8; 64];
 
 		// Store first trail - should work
 		assert_ok!(CryptoTrail::store_trail(
-			RuntimeOrigin::signed(account),
+			RuntimeOrigin::signed(account.clone()),
 			content_cid,
 			encrypted_cid1,
 			ephemeral_pubkey,
@@ -100,17 +116,16 @@ fn extend_trail_works() {
 	new_test_ext().execute_with(|| {
 		System::set_block_number(1);
 		
-		let account = 1u64;
 		let content_cid = [1u8; 36];
+		let (account, substrate_signature) = alice_account_and_sign(&content_cid);
 		let encrypted_cid = [2u8; 52];
 		let ephemeral_pubkey = [3u8; 32];
 		let cid_nonce = [4u8; 12];
 		let content_nonce = [5u8; 12];
-		let substrate_signature = [6u8; 64];
 
 		// Store trail first
 		assert_ok!(CryptoTrail::store_trail(
-			RuntimeOrigin::signed(account),
+			RuntimeOrigin::signed(account.clone()),
 			content_cid,
 			encrypted_cid,
 			ephemeral_pubkey,
@@ -144,8 +159,8 @@ fn extend_trail_works() {
 #[test]
 fn extend_trail_nonexistent_fails() {
 	new_test_ext().execute_with(|| {
-		let account = 1u64;
 		let content_cid = [5u8; 36];
+		let (account, _) = alice_account_and_sign(&content_cid);
 
 		// Try to extend non-existent trail
 		assert_noop!(
@@ -163,17 +178,16 @@ fn ping_trail_works() {
 	new_test_ext().execute_with(|| {
 		System::set_block_number(1);
 		
-		let account = 1u64;
 		let content_cid = [1u8; 36];
+		let (account, substrate_signature) = alice_account_and_sign(&content_cid);
 		let encrypted_cid = [2u8; 52];
 		let ephemeral_pubkey = [3u8; 32];
 		let cid_nonce = [4u8; 12];
 		let content_nonce = [5u8; 12];
-		let substrate_signature = [6u8; 64];
 
 		// Store trail first
 		assert_ok!(CryptoTrail::store_trail(
-			RuntimeOrigin::signed(account),
+			RuntimeOrigin::signed(account.clone()),
 			content_cid,
 			encrypted_cid,
 			ephemeral_pubkey,
@@ -184,7 +198,7 @@ fn ping_trail_works() {
 
 		// Ping trail
 		assert_ok!(CryptoTrail::ping_trail(
-			RuntimeOrigin::signed(account),
+			RuntimeOrigin::signed(account.clone()),
 			content_cid
 		));
 
@@ -205,8 +219,8 @@ fn ping_trail_works() {
 #[test]
 fn ping_trail_nonexistent_fails() {
 	new_test_ext().execute_with(|| {
-		let account = 1u64;
 		let content_cid = [5u8; 36];
+		let (account, _) = alice_account_and_sign(&content_cid);
 
 		// Try to ping non-existent trail
 		assert_noop!(
@@ -224,20 +238,19 @@ fn get_trail_works() {
 	new_test_ext().execute_with(|| {
 		System::set_block_number(1);
 		
-		let account = 1u64;
 		let content_cid = [1u8; 36];
+		let (account, substrate_signature) = alice_account_and_sign(&content_cid);
 		let encrypted_cid = [2u8; 52];
 		let ephemeral_pubkey = [3u8; 32];
 		let cid_nonce = [4u8; 12];
 		let content_nonce = [5u8; 12];
-		let substrate_signature = [6u8; 64];
 
 		// Initially no trail
 		assert_eq!(CryptoTrail::get_trail(&content_cid), None);
 
 		// Store trail
 		assert_ok!(CryptoTrail::store_trail(
-			RuntimeOrigin::signed(account),
+			RuntimeOrigin::signed(account.clone()),
 			content_cid,
 			encrypted_cid,
 			ephemeral_pubkey,
@@ -259,17 +272,16 @@ fn get_creator_works() {
 	new_test_ext().execute_with(|| {
 		System::set_block_number(1);
 		
-		let account = 1u64;
 		let content_cid = [1u8; 36];
+		let (account, substrate_signature) = alice_account_and_sign(&content_cid);
 		let encrypted_cid = [2u8; 52];
 		let ephemeral_pubkey = [3u8; 32];
 		let cid_nonce = [4u8; 12];
 		let content_nonce = [5u8; 12];
-		let substrate_signature = [6u8; 64];
 
 		// Store trail
 		assert_ok!(CryptoTrail::store_trail(
-			RuntimeOrigin::signed(account),
+			RuntimeOrigin::signed(account.clone()),
 			content_cid,
 			encrypted_cid,
 			ephemeral_pubkey,
@@ -289,13 +301,12 @@ fn get_ephemeral_pubkey_works() {
 	new_test_ext().execute_with(|| {
 		System::set_block_number(1);
 		
-		let account = 1u64;
 		let content_cid = [1u8; 36];
+		let (account, substrate_signature) = alice_account_and_sign(&content_cid);
 		let encrypted_cid = [2u8; 52];
 		let ephemeral_pubkey = [3u8; 32];
 		let cid_nonce = [4u8; 12];
 		let content_nonce = [5u8; 12];
-		let substrate_signature = [6u8; 64];
 
 		// Store trail
 		assert_ok!(CryptoTrail::store_trail(
@@ -319,13 +330,12 @@ fn get_encrypted_cid_works() {
 	new_test_ext().execute_with(|| {
 		System::set_block_number(1);
 		
-		let account = 1u64;
 		let content_cid = [1u8; 36];
+		let (account, substrate_signature) = alice_account_and_sign(&content_cid);
 		let encrypted_cid = [2u8; 52];
 		let ephemeral_pubkey = [3u8; 32];
 		let cid_nonce = [4u8; 12];
 		let content_nonce = [5u8; 12];
-		let substrate_signature = [6u8; 64];
 
 		// Store trail
 		assert_ok!(CryptoTrail::store_trail(
@@ -349,13 +359,12 @@ fn get_signature_works() {
 	new_test_ext().execute_with(|| {
 		System::set_block_number(1);
 		
-		let account = 1u64;
 		let content_cid = [1u8; 36];
+		let (account, substrate_signature) = alice_account_and_sign(&content_cid);
 		let encrypted_cid = [2u8; 52];
 		let ephemeral_pubkey = [3u8; 32];
 		let cid_nonce = [4u8; 12];
 		let content_nonce = [5u8; 12];
-		let substrate_signature = [6u8; 64];
 
 		// Store trail
 		assert_ok!(CryptoTrail::store_trail(
@@ -372,4 +381,91 @@ fn get_signature_works() {
 		let sig = CryptoTrail::get_signature(&content_cid).unwrap();
 		assert_eq!(sig, substrate_signature);
 	});
-} 
+}
+
+#[test]
+fn store_trail_with_real_signature_verification() {
+	new_test_ext().execute_with(|| {
+		System::set_block_number(1);
+		
+		// Use Alice's known keypair from sr25519 keyring
+		let alice_pair = sr25519::Pair::from_string("//Alice", None).unwrap();
+		let alice_public = alice_pair.public();
+		let alice_account: AccountId32 = alice_public.into();
+		
+		// Prepare test data
+		let content_cid = [1u8; 36];
+		let encrypted_cid = [2u8; 52];
+		let ephemeral_pubkey = [3u8; 32];
+		let cid_nonce = [4u8; 12];
+		let content_nonce = [5u8; 12];
+		
+		// Create the wrapped message that signRaw() would produce
+		let wrapped_message = [b"<Bytes>".as_ref(), &content_cid[..], b"</Bytes>".as_ref()].concat();
+		
+		// Sign with Alice's keypair
+		let signature = alice_pair.sign(&wrapped_message);
+		let substrate_signature: [u8; 64] = signature.0;
+		
+		// Verify signature is valid before storing
+		assert!(sr25519::Pair::verify(&signature, &wrapped_message, &alice_public));
+		
+		// Store crypto trail - signature will be verified by the pallet
+		assert_ok!(CryptoTrail::store_trail(
+			RuntimeOrigin::signed(alice_account.clone()),
+			content_cid,
+			encrypted_cid,
+			ephemeral_pubkey,
+			cid_nonce,
+			content_nonce,
+			substrate_signature
+		));
+		
+		// Verify storage
+		let stored_trail = CryptoTrail::crypto_trails(content_cid).unwrap();
+		assert_eq!(stored_trail.creator, alice_account);
+		assert_eq!(stored_trail.content_cid, content_cid);
+		assert_eq!(stored_trail.substrate_signature, substrate_signature);
+		
+		// Verify the signature is still valid for the stored content_cid
+		let verify_message = [b"<Bytes>".as_ref(), &stored_trail.content_cid[..], b"</Bytes>".as_ref()].concat();
+		let stored_signature = sr25519::Signature::from_raw(stored_trail.substrate_signature);
+		assert!(sr25519::Pair::verify(&stored_signature, &verify_message, &alice_public));
+	});
+}
+
+#[test]
+fn store_trail_with_invalid_signature_fails() {
+	new_test_ext().execute_with(|| {
+		System::set_block_number(1);
+		
+		// Use Alice's account
+		let alice_pair = sr25519::Pair::from_string("//Alice", None).unwrap();
+		let alice_public = alice_pair.public();
+		let alice_account: AccountId32 = alice_public.into();
+		
+		// Prepare test data
+		let content_cid = [1u8; 36];
+		let encrypted_cid = [2u8; 52];
+		let ephemeral_pubkey = [3u8; 32];
+		let cid_nonce = [4u8; 12];
+		let content_nonce = [5u8; 12];
+		
+		// Create an INVALID signature (just random bytes)
+		let invalid_signature = [99u8; 64];
+		
+		// Try to store crypto trail with invalid signature - should fail
+		assert_noop!(
+			CryptoTrail::store_trail(
+				RuntimeOrigin::signed(alice_account),
+				content_cid,
+				encrypted_cid,
+				ephemeral_pubkey,
+				cid_nonce,
+				content_nonce,
+				invalid_signature
+			),
+			crate::Error::<Test>::InvalidSignature
+		);
+	});
+}

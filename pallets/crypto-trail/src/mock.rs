@@ -8,6 +8,7 @@ use frame_system::GenesisConfig;
 use sp_runtime::{
 	traits::IdentityLookup, 
 	BuildStorage,
+	AccountId32,
 };
 
 type Block = frame_system::mocking::MockBlock<Test>;
@@ -22,7 +23,7 @@ frame_support::construct_runtime!(
 
 #[derive_impl(frame_system::config_preludes::TestDefaultConfig)]
 impl frame_system::Config for Test {
-	type AccountId = u64;
+	type AccountId = AccountId32;
 	type Lookup = IdentityLookup<Self::AccountId>;
 	type Block = Block;
 	type BlockHashCount = ConstU64<250>;

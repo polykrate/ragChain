@@ -28,7 +28,6 @@ pub mod pallet {
 	use frame_system::pallet_prelude::*;
 	use core::marker::PhantomData;
 	use crate::weights::WeightInfo;
-	#[cfg(not(test))]
 	use sp_core::{sr25519, crypto::Pair as CryptoPair};
 
     const STORAGE_VERSION: StorageVersion = StorageVersion::new(0);
@@ -162,26 +161,22 @@ pub mod pallet {
             let expires_at = current_block + T::DefaultTtl::get();
 
             // Verify that substrate_signature is a valid signature of content_cid by who
-            // Skip signature verification in tests to allow for simple test cases
-            #[cfg(not(test))]
-            {
-                // Convert AccountId to raw 32 bytes
-                // For AccountId32, encode() returns the raw 32 bytes (no SCALE length prefix for fixed-size types)
-                let who_encoded = who.encode();
-                let who_bytes: [u8; 32] = who_encoded.as_slice().try_into()
-                    .map_err(|_| Error::<T>::InvalidSignature)?;
-                let public_key = sr25519::Public::from_raw(who_bytes);
-                let signature = sr25519::Signature::from_raw(substrate_signature);
-                
-                // Reconstruct the wrapped message that was signed by the extension/MCP
-                // The extension's signRaw() wraps as: b"<Bytes>" + content_cid + b"</Bytes>"
-                let wrapped_message = [b"<Bytes>".as_ref(), &content_cid[..], b"</Bytes>".as_ref()].concat();
-                
-                ensure!(
-                    sr25519::Pair::verify(&signature, &wrapped_message, &public_key),
-                    Error::<T>::InvalidSignature
-                );
-            }
+            // Convert AccountId to raw 32 bytes
+            // For AccountId32, encode() returns the raw 32 bytes (no SCALE length prefix for fixed-size types)
+            let who_encoded = who.encode();
+            let who_bytes: [u8; 32] = who_encoded.as_slice().try_into()
+                .map_err(|_| Error::<T>::InvalidSignature)?;
+            let public_key = sr25519::Public::from_raw(who_bytes);
+            let signature = sr25519::Signature::from_raw(substrate_signature);
+            
+            // Reconstruct the wrapped message that was signed by the extension/MCP
+            // The extension's signRaw() wraps as: b"<Bytes>" + content_cid + b"</Bytes>"
+            let wrapped_message = [b"<Bytes>".as_ref(), &content_cid[..], b"</Bytes>".as_ref()].concat();
+            
+            ensure!(
+                sr25519::Pair::verify(&signature, &wrapped_message, &public_key),
+                Error::<T>::InvalidSignature
+            );
 
             // Check if trail already exists - prevent modification
             ensure!(
