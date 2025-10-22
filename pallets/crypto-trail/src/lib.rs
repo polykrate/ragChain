@@ -164,13 +164,20 @@ pub mod pallet {
             // Skip signature verification in tests to allow for simple test cases
             #[cfg(not(test))]
             {
-                let who_bytes: [u8; 32] = who.encode().try_into()
+                // Convert AccountId to raw 32 bytes
+                // For AccountId32, encode() returns the raw 32 bytes (no SCALE length prefix for fixed-size types)
+                let who_encoded = who.encode();
+                let who_bytes: [u8; 32] = who_encoded.as_slice().try_into()
                     .map_err(|_| Error::<T>::InvalidSignature)?;
                 let public_key = sr25519::Public::from_raw(who_bytes);
                 let signature = sr25519::Signature::from_raw(substrate_signature);
                 
+                // Reconstruct the wrapped message that was signed by the extension/MCP
+                // The extension's signRaw() wraps as: b"<Bytes>" + content_hash + b"</Bytes>"
+                let wrapped_message = [b"<Bytes>".as_ref(), &content_hash[..], b"</Bytes>".as_ref()].concat();
+                
                 ensure!(
-                    sr25519::Pair::verify(&signature, &content_hash[..], &public_key),
+                    sr25519::Pair::verify(&signature, &wrapped_message, &public_key),
                     Error::<T>::InvalidSignature
                 );
             }

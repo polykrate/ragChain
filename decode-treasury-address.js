@@ -1,0 +1,14 @@
+// Script pour décoder l'adresse du treasury
+const { encodeAddress } = require('@polkadot/util-crypto');
+
+const treasuryAccountBytes = new Uint8Array([
+    0x6d, 0x6f, 0x64, 0x6c, 0x70, 0x79, 0x2f, 0x74, // "modlpy/t"
+    0x72, 0x73, 0x72, 0x79, 0x00, 0x00, 0x00, 0x00, // "rsry" + padding
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // zero padding
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // zero padding
+]);
+
+// SS58 format 42 (generic substrate)
+const address = encodeAddress(treasuryAccountBytes, 42);
+console.log('Treasury Account Address:', address);
+console.log('Bytes:', '0x' + Buffer.from(treasuryAccountBytes).toString('hex'));
