@@ -7,39 +7,39 @@ use frame_support::{assert_noop, assert_ok};
 			System::set_block_number(1);
 			
 			let account = 1u64;
-			let encrypted_cid = [1u8; 52];
-			let ephemeral_pubkey = [2u8; 32];
-			let cid_nonce = [3u8; 12];
-			let content_nonce = [4u8; 12];
-			let content_hash = [5u8; 32];
-		let substrate_signature = [6u8; 64];
+			let content_cid = [1u8; 36];
+			let encrypted_cid = [2u8; 52];
+			let ephemeral_pubkey = [3u8; 32];
+			let cid_nonce = [4u8; 12];
+			let content_nonce = [5u8; 12];
+			let substrate_signature = [6u8; 64];
 
 		// Store crypto trail
 		assert_ok!(CryptoTrail::store_trail(
 			RuntimeOrigin::signed(account),
+			content_cid,
 			encrypted_cid,
 			ephemeral_pubkey,
 			cid_nonce,
 			content_nonce,
-			content_hash,
 			substrate_signature
 		));
 
-		// Check storage using content_hash as key
-		let stored_trail = CryptoTrail::crypto_trails(content_hash).unwrap();
+		// Check storage using content_cid as key
+		let stored_trail = CryptoTrail::crypto_trails(content_cid).unwrap();
 		assert_eq!(stored_trail.creator, account);
 		assert_eq!(stored_trail.encrypted_cid, encrypted_cid);
 		assert_eq!(stored_trail.ephemeral_pubkey, ephemeral_pubkey);
 		assert_eq!(stored_trail.cid_nonce, cid_nonce);
 		assert_eq!(stored_trail.content_nonce, content_nonce);
-		assert_eq!(stored_trail.content_hash, content_hash);
+		assert_eq!(stored_trail.content_cid, content_cid);
 		assert_eq!(stored_trail.substrate_signature, substrate_signature);
 		assert_eq!(stored_trail.created_at, 1);
 
 		// Check event
 		System::assert_last_event(Event::TrailStored {
 			creator: account,
-			content_hash,
+			content_cid,
 			encrypted_cid,
 			ephemeral_pubkey,
 			cid_nonce,
@@ -51,46 +51,46 @@ use frame_support::{assert_noop, assert_ok};
 }
 
 #[test]
-fn store_trail_duplicate_hash_fails() {
+fn store_trail_duplicate_cid_fails() {
 	new_test_ext().execute_with(|| {
 		System::set_block_number(1);
 		
 		let account = 1u64;
-		let encrypted_cid1 = [1u8; 52];
+		let content_cid = [1u8; 36]; // Same CID for both
+		let encrypted_cid1 = [2u8; 52];
 		let encrypted_cid2 = [7u8; 52];
-		let ephemeral_pubkey = [2u8; 32];
-		let cid_nonce = [3u8; 12];
-		let content_nonce = [4u8; 12];
-		let content_hash = [5u8; 32]; // Same hash for both
+		let ephemeral_pubkey = [3u8; 32];
+		let cid_nonce = [4u8; 12];
+		let content_nonce = [5u8; 12];
 		let substrate_signature = [6u8; 64];
 
 		// Store first trail - should work
 		assert_ok!(CryptoTrail::store_trail(
 			RuntimeOrigin::signed(account),
+			content_cid,
 			encrypted_cid1,
 			ephemeral_pubkey,
 			cid_nonce,
 			content_nonce,
-			content_hash,
 			substrate_signature
 		));
 
-		// Try to store second trail with same hash - should fail
+		// Try to store second trail with same CID - should fail
 		assert_noop!(
 			CryptoTrail::store_trail(
 				RuntimeOrigin::signed(account),
+				content_cid,
 				encrypted_cid2,
 				ephemeral_pubkey,
 				cid_nonce,
 				content_nonce,
-				content_hash,
 				substrate_signature
 			),
 			crate::Error::<Test>::TrailAlreadyExists
 		);
 
 		// Verify only first trail is stored
-		let stored_trail = CryptoTrail::crypto_trails(content_hash).unwrap();
+		let stored_trail = CryptoTrail::crypto_trails(content_cid).unwrap();
 		assert_eq!(stored_trail.encrypted_cid, encrypted_cid1);
 	});
 }
@@ -101,41 +101,41 @@ fn extend_trail_works() {
 		System::set_block_number(1);
 		
 		let account = 1u64;
-		let encrypted_cid = [1u8; 52];
-		let ephemeral_pubkey = [2u8; 32];
-		let cid_nonce = [3u8; 12];
-		let content_nonce = [4u8; 12];
-		let content_hash = [5u8; 32];
+		let content_cid = [1u8; 36];
+		let encrypted_cid = [2u8; 52];
+		let ephemeral_pubkey = [3u8; 32];
+		let cid_nonce = [4u8; 12];
+		let content_nonce = [5u8; 12];
 		let substrate_signature = [6u8; 64];
 
 		// Store trail first
 		assert_ok!(CryptoTrail::store_trail(
 			RuntimeOrigin::signed(account),
+			content_cid,
 			encrypted_cid,
 			ephemeral_pubkey,
 			cid_nonce,
 			content_nonce,
-			content_hash,
 			substrate_signature
 		));
 
 		// Check initial expires_at
-		let initial_trail = CryptoTrail::crypto_trails(content_hash).unwrap();
+		let initial_trail = CryptoTrail::crypto_trails(content_cid).unwrap();
 		assert_eq!(initial_trail.expires_at, 1001); // 1 + DefaultTtl(1000)
 
 		// Extend trail
 		assert_ok!(CryptoTrail::extend_trail(
 			RuntimeOrigin::signed(account),
-			content_hash
+			content_cid
 		));
 
 		// Check extended expires_at
-		let extended_trail = CryptoTrail::crypto_trails(content_hash).unwrap();
+		let extended_trail = CryptoTrail::crypto_trails(content_cid).unwrap();
 		assert_eq!(extended_trail.expires_at, 181001); // 1001 + ExtensionPeriod(180000)
 
 		// Check event
 		System::assert_last_event(Event::TrailExtended {
-			content_hash,
+			content_cid,
 			new_expires_at: 181001,
 		}.into());
 	});
@@ -145,13 +145,13 @@ fn extend_trail_works() {
 fn extend_trail_nonexistent_fails() {
 	new_test_ext().execute_with(|| {
 		let account = 1u64;
-		let content_hash = [5u8; 32];
+		let content_cid = [5u8; 36];
 
 		// Try to extend non-existent trail
 		assert_noop!(
 			CryptoTrail::extend_trail(
 				RuntimeOrigin::signed(account),
-				content_hash
+				content_cid
 			),
 			crate::Error::<Test>::TrailNotFound
 		);
@@ -164,34 +164,34 @@ fn ping_trail_works() {
 		System::set_block_number(1);
 		
 		let account = 1u64;
-		let encrypted_cid = [1u8; 52];
-		let ephemeral_pubkey = [2u8; 32];
-		let cid_nonce = [3u8; 12];
-		let content_nonce = [4u8; 12];
-		let content_hash = [5u8; 32];
+		let content_cid = [1u8; 36];
+		let encrypted_cid = [2u8; 52];
+		let ephemeral_pubkey = [3u8; 32];
+		let cid_nonce = [4u8; 12];
+		let content_nonce = [5u8; 12];
 		let substrate_signature = [6u8; 64];
 
 		// Store trail first
 		assert_ok!(CryptoTrail::store_trail(
 			RuntimeOrigin::signed(account),
+			content_cid,
 			encrypted_cid,
 			ephemeral_pubkey,
 			cid_nonce,
 			content_nonce,
-			content_hash,
 			substrate_signature
 		));
 
 		// Ping trail
 		assert_ok!(CryptoTrail::ping_trail(
 			RuntimeOrigin::signed(account),
-			content_hash
+			content_cid
 		));
 
 		// Should emit TrailStored event with current data
 		System::assert_last_event(Event::TrailStored {
 			creator: account,
-			content_hash,
+			content_cid,
 			encrypted_cid,
 			ephemeral_pubkey,
 			cid_nonce,
@@ -206,13 +206,13 @@ fn ping_trail_works() {
 fn ping_trail_nonexistent_fails() {
 	new_test_ext().execute_with(|| {
 		let account = 1u64;
-		let content_hash = [5u8; 32];
+		let content_cid = [5u8; 36];
 
 		// Try to ping non-existent trail
 		assert_noop!(
 			CryptoTrail::ping_trail(
 				RuntimeOrigin::signed(account),
-				content_hash
+				content_cid
 			),
 			crate::Error::<Test>::TrailNotFound
 		);
@@ -225,32 +225,32 @@ fn get_trail_works() {
 		System::set_block_number(1);
 		
 		let account = 1u64;
-		let encrypted_cid = [1u8; 52];
-		let ephemeral_pubkey = [2u8; 32];
-		let cid_nonce = [3u8; 12];
-		let content_nonce = [4u8; 12];
-		let content_hash = [5u8; 32];
+		let content_cid = [1u8; 36];
+		let encrypted_cid = [2u8; 52];
+		let ephemeral_pubkey = [3u8; 32];
+		let cid_nonce = [4u8; 12];
+		let content_nonce = [5u8; 12];
 		let substrate_signature = [6u8; 64];
 
 		// Initially no trail
-		assert_eq!(CryptoTrail::get_trail(&content_hash), None);
+		assert_eq!(CryptoTrail::get_trail(&content_cid), None);
 
 		// Store trail
 		assert_ok!(CryptoTrail::store_trail(
 			RuntimeOrigin::signed(account),
+			content_cid,
 			encrypted_cid,
 			ephemeral_pubkey,
 			cid_nonce,
 			content_nonce,
-			content_hash,
 			substrate_signature
 		));
 
 		// Get trail using public function
-		let trail = CryptoTrail::get_trail(&content_hash).unwrap();
+		let trail = CryptoTrail::get_trail(&content_cid).unwrap();
 		assert_eq!(trail.creator, account);
 		assert_eq!(trail.encrypted_cid, encrypted_cid);
-		assert_eq!(trail.content_hash, content_hash);
+		assert_eq!(trail.content_cid, content_cid);
 	});
 }
 
@@ -260,26 +260,26 @@ fn get_creator_works() {
 		System::set_block_number(1);
 		
 		let account = 1u64;
-		let encrypted_cid = [1u8; 52];
-		let ephemeral_pubkey = [2u8; 32];
-		let cid_nonce = [3u8; 12];
-		let content_nonce = [4u8; 12];
-		let content_hash = [5u8; 32];
+		let content_cid = [1u8; 36];
+		let encrypted_cid = [2u8; 52];
+		let ephemeral_pubkey = [3u8; 32];
+		let cid_nonce = [4u8; 12];
+		let content_nonce = [5u8; 12];
 		let substrate_signature = [6u8; 64];
 
 		// Store trail
 		assert_ok!(CryptoTrail::store_trail(
 			RuntimeOrigin::signed(account),
+			content_cid,
 			encrypted_cid,
 			ephemeral_pubkey,
 			cid_nonce,
 			content_nonce,
-			content_hash,
 			substrate_signature
 		));
 
 		// Get creator using public function
-		let creator = CryptoTrail::get_creator(&content_hash).unwrap();
+		let creator = CryptoTrail::get_creator(&content_cid).unwrap();
 		assert_eq!(creator, account);
 	});
 }
@@ -290,26 +290,26 @@ fn get_ephemeral_pubkey_works() {
 		System::set_block_number(1);
 		
 		let account = 1u64;
-		let encrypted_cid = [1u8; 52];
-		let ephemeral_pubkey = [2u8; 32];
-		let cid_nonce = [3u8; 12];
-		let content_nonce = [4u8; 12];
-		let content_hash = [5u8; 32];
+		let content_cid = [1u8; 36];
+		let encrypted_cid = [2u8; 52];
+		let ephemeral_pubkey = [3u8; 32];
+		let cid_nonce = [4u8; 12];
+		let content_nonce = [5u8; 12];
 		let substrate_signature = [6u8; 64];
 
 		// Store trail
 		assert_ok!(CryptoTrail::store_trail(
 			RuntimeOrigin::signed(account),
+			content_cid,
 			encrypted_cid,
 			ephemeral_pubkey,
 			cid_nonce,
 			content_nonce,
-			content_hash,
 			substrate_signature
 		));
 
 		// Get ephemeral pubkey using public function
-		let key = CryptoTrail::get_ephemeral_pubkey(&content_hash).unwrap();
+		let key = CryptoTrail::get_ephemeral_pubkey(&content_cid).unwrap();
 		assert_eq!(key, ephemeral_pubkey);
 	});
 }
@@ -320,26 +320,26 @@ fn get_encrypted_cid_works() {
 		System::set_block_number(1);
 		
 		let account = 1u64;
-		let encrypted_cid = [1u8; 52];
-		let ephemeral_pubkey = [2u8; 32];
-		let cid_nonce = [3u8; 12];
-		let content_nonce = [4u8; 12];
-		let content_hash = [5u8; 32];
+		let content_cid = [1u8; 36];
+		let encrypted_cid = [2u8; 52];
+		let ephemeral_pubkey = [3u8; 32];
+		let cid_nonce = [4u8; 12];
+		let content_nonce = [5u8; 12];
 		let substrate_signature = [6u8; 64];
 
 		// Store trail
 		assert_ok!(CryptoTrail::store_trail(
 			RuntimeOrigin::signed(account),
+			content_cid,
 			encrypted_cid,
 			ephemeral_pubkey,
 			cid_nonce,
 			content_nonce,
-			content_hash,
 			substrate_signature
 		));
 
 		// Get encrypted CID using public function
-		let cid = CryptoTrail::get_encrypted_cid(&content_hash).unwrap();
+		let cid = CryptoTrail::get_encrypted_cid(&content_cid).unwrap();
 		assert_eq!(cid, encrypted_cid);
 	});
 }
@@ -350,26 +350,26 @@ fn get_signature_works() {
 		System::set_block_number(1);
 		
 		let account = 1u64;
-		let encrypted_cid = [1u8; 52];
-		let ephemeral_pubkey = [2u8; 32];
-		let cid_nonce = [3u8; 12];
-		let content_nonce = [4u8; 12];
-		let content_hash = [5u8; 32];
+		let content_cid = [1u8; 36];
+		let encrypted_cid = [2u8; 52];
+		let ephemeral_pubkey = [3u8; 32];
+		let cid_nonce = [4u8; 12];
+		let content_nonce = [5u8; 12];
 		let substrate_signature = [6u8; 64];
 
 		// Store trail
 		assert_ok!(CryptoTrail::store_trail(
 			RuntimeOrigin::signed(account),
+			content_cid,
 			encrypted_cid,
 			ephemeral_pubkey,
 			cid_nonce,
 			content_nonce,
-			content_hash,
 			substrate_signature
 		));
 
 		// Get signature using public function
-		let sig = CryptoTrail::get_signature(&content_hash).unwrap();
+		let sig = CryptoTrail::get_signature(&content_cid).unwrap();
 		assert_eq!(sig, substrate_signature);
 	});
 } 

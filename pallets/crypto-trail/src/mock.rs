@@ -1,15 +1,14 @@
 use frame_support::{
 	derive_impl,
 	parameter_types,
-	traits::{ConstU32, ConstU64},
+	traits::ConstU64,
 	weights::constants::RocksDbWeight,
 };
 use frame_system::GenesisConfig;
 use sp_runtime::{
-	traits::{IdentityLookup}, 
+	traits::IdentityLookup, 
 	BuildStorage,
 };
-use sp_core::H256;
 
 type Block = frame_system::mocking::MockBlock<Test>;
 

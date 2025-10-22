@@ -28,6 +28,7 @@ pub mod pallet {
 	use frame_system::pallet_prelude::*;
 	use core::marker::PhantomData;
 	use crate::weights::WeightInfo;
+	#[cfg(not(test))]
 	use sp_core::{sr25519, crypto::Pair as CryptoPair};
 
     const STORAGE_VERSION: StorageVersion = StorageVersion::new(0);
@@ -70,8 +71,8 @@ pub mod pallet {
         pub cid_nonce: [u8; 12],
         /// Nonce for content encryption with ChaCha20-Poly1305 (12 bytes)
         pub content_nonce: [u8; 12],
-        /// Hash32 for content (32 bytes)
-        pub content_hash: [u8; 32],
+        /// CID v1 for content (36 bytes)
+        pub content_cid: [u8; 36],
         /// Electronic signature from Substrate account (Sr25519/Ed25519 - 64 bytes)
         pub substrate_signature: [u8; 64],
         /// Block number when the trail was created
@@ -80,23 +81,23 @@ pub mod pallet {
         pub expires_at: BlockNumberFor<T>,
     }
 
-    /// Storage map for crypto trails indexed by content hash
+    /// Storage map for crypto trails indexed by content CID v1
     #[pallet::storage]
     #[pallet::getter(fn crypto_trails)]
     pub type CryptoTrails<T: Config> = StorageMap<
         Hasher = Blake2_128Concat,
-        Key = [u8; 32], // content_hash as key
+        Key = [u8; 36], // content_cid as key
         Value = CryptoTrail<T>,
         QueryKind = OptionQuery,
     >;
 
-    /// Storage map for TTL cleanup, maps block numbers to content hashes that expire at that block
+    /// Storage map for TTL cleanup, maps block numbers to content CIDs that expire at that block
     #[pallet::storage]
     #[pallet::getter(fn ttl_cleanup)]
     pub type TtlCleanup<T: Config> = StorageMap<
         Hasher = Blake2_128Concat,
         Key = BlockNumberFor<T>,
-        Value = BoundedVec<[u8; 32], ConstU32<1000>>, // content_hashes instead of AccountIds
+        Value = BoundedVec<[u8; 36], ConstU32<1000>>, // content_cids instead of content_hashes
         QueryKind = OptionQuery,
     >;
 
@@ -107,7 +108,7 @@ pub mod pallet {
         /// A crypto trail was stored successfully
         TrailStored {
             creator: T::AccountId,
-            content_hash: [u8; 32],
+            content_cid: [u8; 36],
             encrypted_cid: [u8; 52],
             ephemeral_pubkey: [u8; 32],
             cid_nonce: [u8; 12],
@@ -117,19 +118,19 @@ pub mod pallet {
         },
         /// A crypto trail was extended
         TrailExtended {
-            content_hash: [u8; 32],
+            content_cid: [u8; 36],
             new_expires_at: BlockNumberFor<T>,
         },
         /// A crypto trail was automatically cleaned up due to expiration
         TrailCleanedUp {
-            content_hash: [u8; 32],
+            content_cid: [u8; 36],
         },
     }
 
             /// Errors that can occur in the crypto trail pallet
         #[pallet::error]
         	pub enum Error<T> {
-            /// The crypto trail was not found for this content hash
+            /// The crypto trail was not found for this content CID
             TrailNotFound,
             /// Invalid nonce provided
             InvalidNonce,
@@ -137,7 +138,7 @@ pub mod pallet {
             InvalidSignature,
             /// TTL cleanup list is full for this block
             TtlCleanupListFull,
-            /// Trail already exists for this content hash
+            /// Trail already exists for this content CID
             TrailAlreadyExists,
         }
 
@@ -149,18 +150,18 @@ pub mod pallet {
         #[pallet::weight(T::WeightInfo::store_trail())]
         pub fn store_trail(
             origin: OriginFor<T>,
+            content_cid: [u8; 36],
             encrypted_cid: [u8; 52],
             ephemeral_pubkey: [u8; 32],
             cid_nonce: [u8; 12],
             content_nonce: [u8; 12],
-            content_hash: [u8; 32],
             substrate_signature: [u8; 64],
         ) -> DispatchResultWithPostInfo {
             let who = ensure_signed(origin)?;
             let current_block = frame_system::Pallet::<T>::block_number();
             let expires_at = current_block + T::DefaultTtl::get();
 
-            // Verify that substrate_signature is a valid signature of content_hash by who
+            // Verify that substrate_signature is a valid signature of content_cid by who
             // Skip signature verification in tests to allow for simple test cases
             #[cfg(not(test))]
             {
@@ -173,8 +174,8 @@ pub mod pallet {
                 let signature = sr25519::Signature::from_raw(substrate_signature);
                 
                 // Reconstruct the wrapped message that was signed by the extension/MCP
-                // The extension's signRaw() wraps as: b"<Bytes>" + content_hash + b"</Bytes>"
-                let wrapped_message = [b"<Bytes>".as_ref(), &content_hash[..], b"</Bytes>".as_ref()].concat();
+                // The extension's signRaw() wraps as: b"<Bytes>" + content_cid + b"</Bytes>"
+                let wrapped_message = [b"<Bytes>".as_ref(), &content_cid[..], b"</Bytes>".as_ref()].concat();
                 
                 ensure!(
                     sr25519::Pair::verify(&signature, &wrapped_message, &public_key),
@@ -184,7 +185,7 @@ pub mod pallet {
 
             // Check if trail already exists - prevent modification
             ensure!(
-                !CryptoTrails::<T>::contains_key(&content_hash),
+                !CryptoTrails::<T>::contains_key(&content_cid),
                 Error::<T>::TrailAlreadyExists
             );
 
@@ -195,22 +196,22 @@ pub mod pallet {
                 ephemeral_pubkey,
                 cid_nonce,
                 content_nonce,
-                content_hash,
+                content_cid,
                 substrate_signature,
                 created_at: current_block,
                 expires_at,
             };
 
-            // Store the trail using content_hash as key
-            CryptoTrails::<T>::insert(&content_hash, &trail);
+            // Store the trail using content_cid as key
+            CryptoTrails::<T>::insert(&content_cid, &trail);
 
             // Schedule TTL cleanup
-            Self::schedule_ttl_cleanup(&content_hash, expires_at)?;
+            Self::schedule_ttl_cleanup(&content_cid, expires_at)?;
 
             // Emit event
             Self::deposit_event(Event::TrailStored {
                 creator: who,
-                content_hash,
+                content_cid,
                 encrypted_cid,
                 ephemeral_pubkey,
                 cid_nonce,
@@ -227,19 +228,19 @@ pub mod pallet {
         #[pallet::weight(T::WeightInfo::extend_trail())]
         pub fn extend_trail(
             origin: OriginFor<T>,
-            content_hash: [u8; 32],
+            content_cid: [u8; 36],
         ) -> DispatchResultWithPostInfo {
             let _who = ensure_signed(origin)?;
 
             // Get existing trail
-            let mut trail = CryptoTrails::<T>::get(&content_hash).ok_or(Error::<T>::TrailNotFound)?;
+            let mut trail = CryptoTrails::<T>::get(&content_cid).ok_or(Error::<T>::TrailNotFound)?;
 
             // Remove old TTL cleanup entry
-            TtlCleanup::<T>::try_mutate(&trail.expires_at, |maybe_hashes| {
-                if let Some(hashes) = maybe_hashes {
-                    hashes.retain(|hash| hash != &content_hash);
-                    if hashes.is_empty() {
-                        *maybe_hashes = None;
+            TtlCleanup::<T>::try_mutate(&trail.expires_at, |maybe_cids| {
+                if let Some(cids) = maybe_cids {
+                    cids.retain(|cid| cid != &content_cid);
+                    if cids.is_empty() {
+                        *maybe_cids = None;
                     }
                 }
                 Ok::<(), Error<T>>(())
@@ -250,14 +251,14 @@ pub mod pallet {
             trail.expires_at = new_expires_at;
 
             // Update the trail
-            CryptoTrails::<T>::insert(&content_hash, &trail);
+            CryptoTrails::<T>::insert(&content_cid, &trail);
 
             // Schedule new TTL cleanup
-            Self::schedule_ttl_cleanup(&content_hash, new_expires_at)?;
+            Self::schedule_ttl_cleanup(&content_cid, new_expires_at)?;
 
             // Emit event
             Self::deposit_event(Event::TrailExtended {
-                content_hash,
+                content_cid,
                 new_expires_at,
             });
 
@@ -269,17 +270,17 @@ pub mod pallet {
         #[pallet::weight(T::WeightInfo::ping_trail())]
         pub fn ping_trail(
             origin: OriginFor<T>,
-            content_hash: [u8; 32],
+            content_cid: [u8; 36],
         ) -> DispatchResultWithPostInfo {
             let _who = ensure_signed(origin)?;
 
             // Get existing trail
-            let trail = CryptoTrails::<T>::get(&content_hash).ok_or(Error::<T>::TrailNotFound)?;
+            let trail = CryptoTrails::<T>::get(&content_cid).ok_or(Error::<T>::TrailNotFound)?;
 
             // Emit event with all trail data
             Self::deposit_event(Event::TrailStored {
                 creator: trail.creator,
-                content_hash: trail.content_hash,
+                content_cid: trail.content_cid,
                 encrypted_cid: trail.encrypted_cid,
                 ephemeral_pubkey: trail.ephemeral_pubkey,
                 cid_nonce: trail.cid_nonce,
@@ -297,52 +298,52 @@ pub mod pallet {
     impl<T: Config> Hooks<BlockNumberFor<T>> for Pallet<T> {
         fn on_initialize(block_number: BlockNumberFor<T>) -> Weight {
             // Clean up expired trails with dynamic weight calculation
-            let hashes_count = TtlCleanup::<T>::get(block_number)
-                .map(|hashes| hashes.len() as u64)
+            let cids_count = TtlCleanup::<T>::get(block_number)
+                .map(|cids| cids.len() as u64)
                 .unwrap_or(0);
             
             Self::cleanup_expired_trails(block_number);
             
-            // Weight: base cost + per hash cleanup cost
-            Weight::from_parts(10_000 + (hashes_count * 30_000), 0)
+            // Weight: base cost + per CID cleanup cost
+            Weight::from_parts(10_000 + (cids_count * 30_000), 0)
         }
     }
 
     /// Public functions for querying crypto trails
     impl<T: Config> Pallet<T> {
-        /// Get crypto trail for a content hash
-        pub fn get_trail(content_hash: &[u8; 32]) -> Option<CryptoTrail<T>> {
-            CryptoTrails::<T>::get(content_hash)
+        /// Get crypto trail for a content CID
+        pub fn get_trail(content_cid: &[u8; 36]) -> Option<CryptoTrail<T>> {
+            CryptoTrails::<T>::get(content_cid)
         }
 
-        /// Get creator account for a content hash
-        pub fn get_creator(content_hash: &[u8; 32]) -> Option<T::AccountId> {
-            CryptoTrails::<T>::get(content_hash).map(|trail| trail.creator)
+        /// Get creator account for a content CID
+        pub fn get_creator(content_cid: &[u8; 36]) -> Option<T::AccountId> {
+            CryptoTrails::<T>::get(content_cid).map(|trail| trail.creator)
         }
 
-        /// Get ephemeral public key for a content hash
-        pub fn get_ephemeral_pubkey(content_hash: &[u8; 32]) -> Option<[u8; 32]> {
-            CryptoTrails::<T>::get(content_hash).map(|trail| trail.ephemeral_pubkey)
+        /// Get ephemeral public key for a content CID
+        pub fn get_ephemeral_pubkey(content_cid: &[u8; 36]) -> Option<[u8; 32]> {
+            CryptoTrails::<T>::get(content_cid).map(|trail| trail.ephemeral_pubkey)
         }
 
-        /// Get encrypted CID for a content hash
-        pub fn get_encrypted_cid(content_hash: &[u8; 32]) -> Option<[u8; 52]> {
-            CryptoTrails::<T>::get(content_hash).map(|trail| trail.encrypted_cid)
+        /// Get encrypted CID for a content CID
+        pub fn get_encrypted_cid(content_cid: &[u8; 36]) -> Option<[u8; 52]> {
+            CryptoTrails::<T>::get(content_cid).map(|trail| trail.encrypted_cid)
         }
 
-        /// Get substrate signature for a content hash
-        pub fn get_signature(content_hash: &[u8; 32]) -> Option<[u8; 64]> {
-            CryptoTrails::<T>::get(content_hash).map(|trail| trail.substrate_signature)
+        /// Get substrate signature for a content CID
+        pub fn get_signature(content_cid: &[u8; 36]) -> Option<[u8; 64]> {
+            CryptoTrails::<T>::get(content_cid).map(|trail| trail.substrate_signature)
         }
 
-        /// Schedule a content hash for TTL cleanup
+        /// Schedule a content CID for TTL cleanup
         fn schedule_ttl_cleanup(
-            content_hash: &[u8; 32],
+            content_cid: &[u8; 36],
             expires_at: BlockNumberFor<T>,
         ) -> DispatchResult {
-            TtlCleanup::<T>::try_mutate(expires_at, |maybe_hashes| {
-                let hashes = maybe_hashes.get_or_insert_with(|| BoundedVec::new());
-                hashes.try_push(*content_hash)
+            TtlCleanup::<T>::try_mutate(expires_at, |maybe_cids| {
+                let cids = maybe_cids.get_or_insert_with(|| BoundedVec::new());
+                cids.try_push(*content_cid)
                     .map_err(|_| Error::<T>::TtlCleanupListFull)?;
                 Ok::<(), Error<T>>(())
             })?;
@@ -351,14 +352,14 @@ pub mod pallet {
 
         /// Clean up expired trails for the given block number
         fn cleanup_expired_trails(block_number: BlockNumberFor<T>) {
-            if let Some(hashes) = TtlCleanup::<T>::take(block_number) {
-                for content_hash in hashes.iter() {
+            if let Some(cids) = TtlCleanup::<T>::take(block_number) {
+                for content_cid in cids.iter() {
                     // Check and clean expired trail
-                    if let Some(trail) = CryptoTrails::<T>::get(content_hash) {
+                    if let Some(trail) = CryptoTrails::<T>::get(content_cid) {
                         if trail.expires_at <= block_number {
-                            CryptoTrails::<T>::remove(content_hash);
+                            CryptoTrails::<T>::remove(content_cid);
                             Self::deposit_event(Event::TrailCleanedUp {
-                                content_hash: *content_hash,
+                                content_cid: *content_cid,
                             });
                         }
                     }
