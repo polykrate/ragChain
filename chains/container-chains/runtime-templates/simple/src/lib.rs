@@ -706,13 +706,12 @@ parameter_types! {
     pub const CryptoTrailDefaultTtl: BlockNumber = 120 * DAYS; // 4 months = 1_728_000 blocks
     pub const CryptoTrailExtensionPeriod: BlockNumber = 180 * DAYS; // 6 months extension = 2_592_000 blocks
     
-    // RAG pallet constants - PRODUCTION VALUES (OPTIMIZED ANTI-BLOAT)
+    // RAG pallet constants - PRODUCTION VALUES
     // Purpose: AI workflows with multi-step orchestration (instruction + resource + schema CIDs)
     // Premium feature for complex business processes
-    // Ratio: 3.0 / 180 days = 0.0167 RAG/jour (no extension to limit bloat)
-    pub const RagMinimumStake: Balance = 3 * UNIT; // 3.0 RAG (3_000_000_000_000 planck)
+    pub const RagMinimumStake: Balance = 3 * UNIT; // 3.0 tokens (3_000_000_000_000 planck)
     pub const RagDefaultTtl: BlockNumber = 180 * DAYS; // 6 months = 2_592_000 blocks
-    pub const RagExtensionPeriod: BlockNumber = 0 * DAYS; // Extension removed (was 180 days)
+    pub const RagExtensionPeriod: BlockNumber = 180 * DAYS; // 6 months extension = 2_592_000 blocks
     /// Treasury account for receiving slashed RAG funds (governance & infrastructure)
     pub const RagTreasuryAccount: AccountId = AccountId::new([
         0x6d, 0x6f, 0x64, 0x6c, 0x70, 0x79, 0x2f, 0x74, // "modlpy/t"

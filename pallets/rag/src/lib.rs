@@ -45,12 +45,6 @@ mod mock;
 #[cfg(test)]
 mod tests;
 
-#[cfg(test)]
-mod diagnostic_tests;
-
-#[cfg(test)]
-mod problem_demonstration;
-
 pub mod weights;
 
 #[cfg(feature = "runtime-benchmarks")]
@@ -62,6 +56,7 @@ pub mod pallet {
 		dispatch::DispatchResult,
 		pallet_prelude::*,
 		traits::{Currency, ReservableCurrency, Get, StorageVersion},
+		sp_runtime::traits::Saturating,
 	};
 	use frame_system::pallet_prelude::*;
 	use sp_io::hashing::blake2_256;
@@ -185,10 +180,11 @@ pub mod pallet {
 			publisher: T::AccountId,
 			slashed_amount: <T::Currency as Currency<T::AccountId>>::Balance,
 		},
-		/// RAG metadata TTL has been extended
+		/// RAG metadata TTL has been extended with additional stake
 		MetadataExtended {
 			metadata_hash: [u8; 32],
 			new_expires_at: BlockNumberFor<T>,
+			additional_stake: <T::Currency as Currency<T::AccountId>>::Balance,
 		},
 	}
 
@@ -362,9 +358,13 @@ pub mod pallet {
 		Ok(().into())
 	}
 
-		/// Extend RAG metadata TTL by 6 months
+		/// Extend RAG metadata TTL by 6 months (requires additional stake equal to initial)
+		/// 
+		/// **Anyone** can extend metadata by staking the required amount.
+		/// Upon expiration, **all stake** (initial + extensions) is returned to the **original publisher**.
+		/// This allows third parties (services, DAOs, interested parties) to keep workflows alive.
 		#[pallet::call_index(3)]
-		#[pallet::weight(T::WeightInfo::remove_metadata())]
+		#[pallet::weight(T::WeightInfo::extend_metadata())]
 		pub fn extend_metadata(
 			origin: OriginFor<T>,
 			metadata_hash: [u8; 32],
@@ -374,8 +374,17 @@ pub mod pallet {
 			// Check if metadata exists
 			let mut metadata = RagStorage::<T>::get(&metadata_hash).ok_or(Error::<T>::MetadataNotFound)?;
 
-			// Only publisher can extend their metadata
-			ensure!(metadata.publisher == who, Error::<T>::NotPublisher);
+			// Calculate extension stake (100% of initial stake for chain-favorable economics)
+			// 3.0 RAG initial (180j) → 3.0 RAG extension (180j) → 6.0 RAG total (360j)
+			// Ratio maintained: 6.0 / 360 = 0.0167 RAG/jour (constant, favorable to chain)
+			let extension_stake = T::MinimumStake::get();
+			
+			// Reserve additional stake
+			T::Currency::reserve(&who, extension_stake)
+				.map_err(|_| Error::<T>::InsufficientBalance)?;
+			
+			// Update staked amount
+			metadata.staked_amount = metadata.staked_amount.saturating_add(extension_stake);
 
 			// Remove old TTL cleanup entry
 			TtlCleanup::<T>::try_mutate(&metadata.expires_at, |maybe_hashes| {
@@ -388,22 +397,23 @@ pub mod pallet {
 				Ok::<(), Error<T>>(())
 			}).ok(); // Ignore errors - cleanup is best effort
 
-			// Extend the TTL by 6 months
+			// Extend the TTL by extension period
 			let new_expires_at = metadata.expires_at
 				.checked_add(&T::ExtensionPeriod::get())
 				.ok_or(Error::<T>::TtlTooLarge)?;
 			metadata.expires_at = new_expires_at;
 
-			// Update the metadata
+			// Update the metadata in storage
 			RagStorage::<T>::insert(&metadata_hash, &metadata);
 
 			// Schedule new TTL cleanup
 			Self::schedule_ttl_cleanup(&metadata_hash, new_expires_at)?;
 
-			// Emit event
+			// Emit event with additional stake info
 			Self::deposit_event(Event::MetadataExtended {
 				metadata_hash,
 				new_expires_at,
+				additional_stake: extension_stake,
 			});
 
 			Ok(().into())

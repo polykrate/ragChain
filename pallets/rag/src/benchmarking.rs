@@ -150,12 +150,59 @@ mod benchmarks {
 
 		let metadata_hash = Pallet::<T>::calculate_metadata_hash(&instruction_cid, &resource_cid, &schema_cid, &steps);
 
-		#[extrinsic_call]
-		remove_metadata(RawOrigin::Signed(caller.clone()), metadata_hash);
+	#[extrinsic_call]
+	remove_metadata(RawOrigin::Signed(caller.clone()), metadata_hash);
 
-		// Verify the metadata was removed
-		assert!(!RagStorage::<T>::contains_key(&metadata_hash));
+	// Verify the metadata was removed
+	assert!(!RagStorage::<T>::contains_key(&metadata_hash));
+}
+
+	#[benchmark]
+	fn extend_metadata() {
+		let caller: T::AccountId = whitelisted_caller();
+		
+		// Setup: Ensure caller has enough balance for initial stake + extension
+		let stake_amount = T::MinimumStake::get();
+		let _ = T::Currency::make_free_balance_be(&caller, stake_amount * 1000u32.into());
+
+		// Prepare test data
+		let instruction_cid = [1u8; 36];
+		let resource_cid = [2u8; 36];
+		let schema_cid = [3u8; 36];
+		let steps = BoundedVec::new();
+		let name = BoundedVec::try_from(b"Extend Test".to_vec()).unwrap();
+		let description = BoundedVec::try_from(b"Test extending metadata TTL.".to_vec()).unwrap();
+		let tags = {
+			let tag = BoundedVec::try_from(b"extend".to_vec()).unwrap();
+			BoundedVec::try_from(vec![tag]).unwrap()
+		};
+
+		// Setup: Store metadata first
+		let _ = Rag::<T>::store_metadata(
+			RawOrigin::Signed(caller.clone()).into(),
+			instruction_cid,
+			resource_cid,
+			schema_cid,
+			steps.clone(),
+			name,
+			description,
+			tags,
+			None,
+		);
+
+		let metadata_hash = Pallet::<T>::calculate_metadata_hash(&instruction_cid, &resource_cid, &schema_cid, &steps);
+		
+		// Get initial expiration for verification
+		let initial_expires_at = RagStorage::<T>::get(&metadata_hash).unwrap().expires_at;
+
+		#[extrinsic_call]
+		extend_metadata(RawOrigin::Signed(caller.clone()), metadata_hash);
+
+		// Verify metadata still exists and was extended
+		assert!(RagStorage::<T>::contains_key(&metadata_hash));
+		let extended = RagStorage::<T>::get(&metadata_hash).unwrap();
+		assert!(extended.expires_at > initial_expires_at);
 	}
 
 	impl_benchmark_test_suite!(Rag, crate::mock::new_test_ext(), crate::mock::Test);
-} 
+}

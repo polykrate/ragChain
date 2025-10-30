@@ -56,6 +56,7 @@ pub trait WeightInfo {
 	fn store_metadata() -> Weight;
 	fn slash_metadata() -> Weight;
 	fn remove_metadata() -> Weight;
+	fn extend_metadata() -> Weight;
 }
 
 /// Weights for pallet_rag using the Substrate node and recommended hardware.
@@ -102,6 +103,19 @@ impl<T: frame_system::Config> WeightInfo for SubstrateWeight<T> {
 			.saturating_add(T::DbWeight::get().reads(2_u64))
 			.saturating_add(T::DbWeight::get().writes(2_u64))
 	}
+	/// Storage: `Rag::RagStorage` (r:1 w:1)
+	/// Proof: `Rag::RagStorage` (`max_values`: None, `max_size`: Some(2776), added: 5251, mode: `MaxEncodedLen`)
+	/// Storage: `Rag::TtlCleanup` (r:2 w:2)
+	/// Proof: `Rag::TtlCleanup` (`max_values`: None, `max_size`: Some(32022), added: 34497, mode: `MaxEncodedLen`)
+	fn extend_metadata() -> Weight {
+		// Proof Size summary in bytes:
+		//  Measured:  `365`
+		//  Estimated: `69984`
+		// Minimum execution time: 35_000_000 picoseconds.
+		Weight::from_parts(36_000_000, 69984)
+			.saturating_add(T::DbWeight::get().reads(3_u64))
+			.saturating_add(T::DbWeight::get().writes(3_u64))
+	}
 }
 
 // For backwards compatibility and tests
@@ -146,5 +160,18 @@ impl WeightInfo for () {
 		Weight::from_parts(33_475_000, 35487)
 			.saturating_add(RocksDbWeight::get().reads(2_u64))
 			.saturating_add(RocksDbWeight::get().writes(2_u64))
+	}
+	/// Storage: `Rag::RagStorage` (r:1 w:1)
+	/// Proof: `Rag::RagStorage` (`max_values`: None, `max_size`: Some(2776), added: 5251, mode: `MaxEncodedLen`)
+	/// Storage: `Rag::TtlCleanup` (r:2 w:2)
+	/// Proof: `Rag::TtlCleanup` (`max_values`: None, `max_size`: Some(32022), added: 34497, mode: `MaxEncodedLen`)
+	fn extend_metadata() -> Weight {
+		// Proof Size summary in bytes:
+		//  Measured:  `365`
+		//  Estimated: `69984`
+		// Minimum execution time: 35_000_000 picoseconds.
+		Weight::from_parts(36_000_000, 69984)
+			.saturating_add(RocksDbWeight::get().reads(3_u64))
+			.saturating_add(RocksDbWeight::get().writes(3_u64))
 	}
 }

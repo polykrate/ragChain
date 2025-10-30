@@ -40,6 +40,7 @@ pub mod pallet {
 		dispatch::DispatchResult,
 		pallet_prelude::*,
 		traits::{Currency, ReservableCurrency, Get, StorageVersion},
+		sp_runtime::traits::Saturating,
 	};
 	use frame_system::pallet_prelude::*;
 	use core::marker::PhantomData;
@@ -142,10 +143,11 @@ pub mod pallet {
             staked_amount: <T::Currency as Currency<T::AccountId>>::Balance,
             expires_at: BlockNumberFor<T>,
         },
-        /// A crypto trail was extended
+        /// A crypto trail was extended with additional stake
         TrailExtended {
             content_hash: [u8; 32],
             new_expires_at: BlockNumberFor<T>,
+            additional_stake: <T::Currency as Currency<T::AccountId>>::Balance,
         },
         /// A crypto trail was automatically cleaned up due to expiration
         TrailCleanedUp {
@@ -169,6 +171,8 @@ pub mod pallet {
             TrailAlreadyExists,
             /// Insufficient balance to stake for trail storage
             InsufficientBalance,
+            /// TTL would overflow
+            TtlOverflow,
         }
 
     /// Dispatchable functions for crypto trail management
@@ -259,17 +263,34 @@ pub mod pallet {
             Ok(().into())
         }
 
-        /// Extend the crypto trail TTL by 6 months
+        /// Extend the crypto trail TTL by 6 months (requires additional stake)
+        /// 
+        /// **Anyone** can extend a trail by staking the required amount.
+        /// Upon expiration, **all stake** (initial + extensions) is returned to the **original creator**.
+        /// This allows third parties (services, DAOs, interested parties) to keep trails alive.
         #[pallet::call_index(1)]
         #[pallet::weight(T::WeightInfo::extend_trail())]
         pub fn extend_trail(
             origin: OriginFor<T>,
             content_hash: [u8; 32],
         ) -> DispatchResultWithPostInfo {
-            let _who = ensure_signed(origin)?;
+            let who = ensure_signed(origin)?;
 
             // Get existing trail
             let mut trail = CryptoTrails::<T>::get(&content_hash).ok_or(Error::<T>::TrailNotFound)?;
+
+            // Calculate extension stake (100% of initial stake for favorable chain economics)
+            // Storage cost is proportional to DURATION, not percentage
+            // 0.15 RAG initial (120j) + 0.15 RAG extension (120j) = 0.30 RAG total (240j)
+            // Ratio maintained: 0.30 / 240 = 0.00125 RAG/jour (constant, favorable to chain)
+            let extension_stake = T::MinimumStake::get();
+            
+            // Reserve additional stake
+            T::Currency::reserve(&who, extension_stake)
+                .map_err(|_| Error::<T>::InsufficientBalance)?;
+            
+            // Update staked amount
+            trail.staked_amount = trail.staked_amount.saturating_add(extension_stake);
 
             // Remove old TTL cleanup entry
             TtlCleanup::<T>::try_mutate(&trail.expires_at, |maybe_hashes| {
@@ -282,20 +303,23 @@ pub mod pallet {
                 Ok::<(), Error<T>>(())
             }).ok();
 
-            // Extend the TTL by 6 months
-            let new_expires_at = trail.expires_at + T::ExtensionPeriod::get();
+            // Extend the TTL by extension period
+            let new_expires_at = trail.expires_at
+                .checked_add(&T::ExtensionPeriod::get())
+                .ok_or(Error::<T>::TtlOverflow)?;
             trail.expires_at = new_expires_at;
 
-            // Update the trail
+            // Update the trail in storage
             CryptoTrails::<T>::insert(&content_hash, &trail);
 
             // Schedule new TTL cleanup
             Self::schedule_ttl_cleanup(&content_hash, new_expires_at)?;
 
-            // Emit event
+            // Emit event with additional stake info
             Self::deposit_event(Event::TrailExtended {
                 content_hash,
                 new_expires_at,
+                additional_stake: extension_stake,
             });
 
             Ok(().into())

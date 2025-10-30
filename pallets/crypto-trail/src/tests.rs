@@ -151,25 +151,37 @@ fn extend_trail_works() {
 			substrate_signature
 		));
 
-		// Check initial expires_at
-		let initial_trail = CryptoTrail::crypto_trails(content_hash).unwrap();
-		assert_eq!(initial_trail.expires_at, 1001); // 1 + DefaultTtl(1000)
+	// Check initial expires_at and staked amount
+	let initial_trail = CryptoTrail::crypto_trails(content_hash).unwrap();
+	assert_eq!(initial_trail.expires_at, 1001); // 1 + DefaultTtl(1000)
+	assert_eq!(initial_trail.staked_amount, 100); // MinimumStake
 
-		// Extend trail
-		assert_ok!(CryptoTrail::extend_trail(
-			RuntimeOrigin::signed(account),
-			content_hash
-		));
+	// Check initial balance (10000 - 100 staked = 9900 free)
+	use frame_support::traits::Currency;
+	let initial_balance = Balances::free_balance(&account);
+	assert_eq!(initial_balance, 9900);
 
-		// Check extended expires_at
-		let extended_trail = CryptoTrail::crypto_trails(content_hash).unwrap();
-		assert_eq!(extended_trail.expires_at, 181001); // 1001 + ExtensionPeriod(180000)
+	// Extend trail (requires additional 100 RAG)
+	assert_ok!(CryptoTrail::extend_trail(
+		RuntimeOrigin::signed(account.clone()),
+		content_hash
+	));
 
-		// Check event
-		System::assert_last_event(Event::TrailExtended {
-			content_hash,
-			new_expires_at: 181001,
-		}.into());
+	// Check extended expires_at and total staked amount
+	let extended_trail = CryptoTrail::crypto_trails(content_hash).unwrap();
+	assert_eq!(extended_trail.expires_at, 181001); // 1001 + ExtensionPeriod(180000)
+	assert_eq!(extended_trail.staked_amount, 200); // 100 initial + 100 extension
+
+	// Check balance decreased by extension stake (9900 - 100 = 9800)
+	let final_balance = Balances::free_balance(&account);
+	assert_eq!(final_balance, 9800);
+
+	// Check event includes additional stake
+	System::assert_last_event(Event::TrailExtended {
+		content_hash,
+		new_expires_at: 181001,
+		additional_stake: 100,
+	}.into());
 	});
 }
 
@@ -186,6 +198,86 @@ fn extend_trail_nonexistent_fails() {
 				content_hash
 			),
 			crate::Error::<Test>::TrailNotFound
+		);
+	});
+}
+
+#[test]
+fn extend_trail_by_third_party_works() {
+	new_test_ext().execute_with(|| {
+		System::set_block_number(1);
+		
+		let content_hash = [1u8; 32];
+		let (alice, substrate_signature) = alice_account_and_sign(&content_hash);
+		
+		// Bob will extend Alice's trail
+		let bob_pair = sr25519::Pair::from_string("//Bob", None).unwrap();
+		let bob_account: AccountId32 = bob_pair.public().into();
+		
+		// Alice stores trail (stakes 100)
+		assert_ok!(CryptoTrail::store_trail(
+			RuntimeOrigin::signed(alice.clone()),
+			[2u8; 52],
+			[3u8; 32],
+			[4u8; 12],
+			[5u8; 12],
+			content_hash,
+			substrate_signature
+		));
+
+		// Bob extends Alice's trail (stakes 100 from his balance)
+		use frame_support::traits::Currency;
+		let bob_initial_balance = Balances::free_balance(&bob_account);
+		assert_eq!(bob_initial_balance, 10000);
+		
+		assert_ok!(CryptoTrail::extend_trail(
+			RuntimeOrigin::signed(bob_account.clone()),
+			content_hash
+		));
+
+		// Bob's balance decreased
+		let bob_after_balance = Balances::free_balance(&bob_account);
+		assert_eq!(bob_after_balance, 9900); // 10000 - 100
+
+		// Trail total stake is 200 (Alice 100 + Bob 100)
+		let trail = CryptoTrail::crypto_trails(content_hash).unwrap();
+		assert_eq!(trail.staked_amount, 200);
+		assert_eq!(trail.creator, alice); // Creator unchanged
+
+		// When trail expires, Alice gets ALL 200 back (not Bob!)
+	});
+}
+
+#[test]
+fn extend_trail_insufficient_balance_fails() {
+	new_test_ext().execute_with(|| {
+		System::set_block_number(1);
+		
+		let content_hash = [1u8; 32];
+		let (account, substrate_signature) = alice_account_and_sign(&content_hash);
+		
+		// Store trail (stakes 100)
+		assert_ok!(CryptoTrail::store_trail(
+			RuntimeOrigin::signed(account.clone()),
+			[2u8; 52],
+			[3u8; 32],
+			[4u8; 12],
+			[5u8; 12],
+			content_hash,
+			substrate_signature
+		));
+
+		// Drain account leaving only 50 (not enough for 100 extension stake)
+		use frame_support::traits::Currency;
+		let _ = Balances::slash(&account, 9850); // 10000 - 100 (staked) - 50 (remaining)
+
+		// Try to extend - should fail
+		assert_noop!(
+			CryptoTrail::extend_trail(
+				RuntimeOrigin::signed(account),
+				content_hash
+			),
+			crate::Error::<Test>::InsufficientBalance
 		);
 	});
 }
