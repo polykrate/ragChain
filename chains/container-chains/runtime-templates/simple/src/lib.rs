@@ -698,19 +698,21 @@ parameter_types! {
     pub const PkiDefaultTtl: BlockNumber = 35 * DAYS; // 5 weeks = 504_000 blocks (~35 days)
     pub const PkiMaxAccountsPerCleanup: u32 = 1000; // Max accounts to clean up per block
     
-    // Crypto Trail pallet constants - PRODUCTION VALUES
+    // Crypto Trail pallet constants - PRODUCTION VALUES (OPTIMIZED ANTI-BLOAT)
     // Purpose: Signed attestation proofs storage on IPFS (core ERP business)
     // Each trail = 1 verifiable proof (audits, compliance, legal attestations)
-    pub const CryptoTrailMinimumStake: Balance = 10 * MILLIUNIT; // 0.01 token (anti-spam, 100x cheaper than PKI)
+    // Ratio: 0.15 / 120 days = 0.00125 RAG/jour (protection bloat +93%)
+    pub const CryptoTrailMinimumStake: Balance = 150 * MILLIUNIT; // 0.15 RAG (optimized from 0.01)
     pub const CryptoTrailDefaultTtl: BlockNumber = 120 * DAYS; // 4 months = 1_728_000 blocks
     pub const CryptoTrailExtensionPeriod: BlockNumber = 180 * DAYS; // 6 months extension = 2_592_000 blocks
     
-    // RAG pallet constants - PRODUCTION VALUES
+    // RAG pallet constants - PRODUCTION VALUES (OPTIMIZED ANTI-BLOAT)
     // Purpose: AI workflows with multi-step orchestration (instruction + resource + schema CIDs)
     // Premium feature for complex business processes
-    pub const RagMinimumStake: Balance = 3 * UNIT; // 3.0 tokens (3_000_000_000_000 planck)
+    // Ratio: 3.0 / 180 days = 0.0167 RAG/jour (no extension to limit bloat)
+    pub const RagMinimumStake: Balance = 3 * UNIT; // 3.0 RAG (3_000_000_000_000 planck)
     pub const RagDefaultTtl: BlockNumber = 180 * DAYS; // 6 months = 2_592_000 blocks
-    pub const RagExtensionPeriod: BlockNumber = 180 * DAYS; // 6 months extension = 2_592_000 blocks
+    pub const RagExtensionPeriod: BlockNumber = 0 * DAYS; // Extension removed (was 180 days)
     /// Treasury account for receiving slashed RAG funds (governance & infrastructure)
     pub const RagTreasuryAccount: AccountId = AccountId::new([
         0x6d, 0x6f, 0x64, 0x6c, 0x70, 0x79, 0x2f, 0x74, // "modlpy/t"
