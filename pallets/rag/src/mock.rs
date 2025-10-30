@@ -1,3 +1,19 @@
+// Copyright (C) 2025 Tanssi
+// SPDX-License-Identifier: GPL-3.0-or-later WITH Classpath-exception-2.0
+
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU General Public License for more details.
+
+// You should have received a copy of the GNU General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+
 use frame_support::{
 	derive_impl,
 	parameter_types,
@@ -37,6 +53,7 @@ impl frame_system::Config for Test {
 
 parameter_types! {
 	pub const DefaultTtl: u32 = 1000; // 1000 blocks for testing
+	pub const ExtensionPeriod: u32 = 180000; // 6 months extension for testing
 	pub const MinimumStake: u64 = 100; // 100 units minimum stake for testing
 	pub const TreasuryAccount: u64 = 1000; // Treasury account for testing
 }
@@ -156,6 +173,7 @@ impl crate::Config for Test {
 	type MinimumStake = MinimumStake;
 	type TreasuryAccount = TreasuryAccount;
 	type DefaultTtl = DefaultTtl;
+	type ExtensionPeriod = ExtensionPeriod;
 }
 
 // Build genesis storage according to the mock runtime.

@@ -691,21 +691,27 @@ parameter_types! {
     pub const DepositFactor: Balance = currency::deposit(0, 32);
     pub const MaxSignatories: u32 = 100;
     
-    // PKI pallet constants - TESTNET VALUES (lower stakes for easier testing)
-    pub const PkiMinimumStake: Balance = 10 * MICROUNIT; // 0.00001 token (reduced for testnet)
-    pub const PkiDefaultTtl: BlockNumber = 6 * HOURS; // 6 hours for faster testing
+    // PKI pallet constants - PRODUCTION VALUES
+    // Purpose: Helia node encryption & connection infrastructure
+    // Block time: 6s → 10 blocs/min, 600 blocs/h, 14_400 blocs/day
+    pub const PkiMinimumStake: Balance = 100 * MILLIUNIT; // 0.1 token (100_000_000_000 planck)
+    pub const PkiDefaultTtl: BlockNumber = 35 * DAYS; // 5 weeks = 504_000 blocks (~35 days)
     pub const PkiMaxAccountsPerCleanup: u32 = 1000; // Max accounts to clean up per block
     
-
+    // Crypto Trail pallet constants - PRODUCTION VALUES
+    // Purpose: Signed attestation proofs storage on IPFS (core ERP business)
+    // Each trail = 1 verifiable proof (audits, compliance, legal attestations)
+    pub const CryptoTrailMinimumStake: Balance = 10 * MILLIUNIT; // 0.01 token (anti-spam, 100x cheaper than PKI)
+    pub const CryptoTrailDefaultTtl: BlockNumber = 120 * DAYS; // 4 months = 1_728_000 blocks
+    pub const CryptoTrailExtensionPeriod: BlockNumber = 180 * DAYS; // 6 months extension = 2_592_000 blocks
     
-    // Crypto Trail pallet constants - TESTNET VALUES (shorter TTL for testing)
-    pub const CryptoTrailDefaultTtl: BlockNumber = 7 * DAYS; // 1 week default (reduced from 1 month)
-    pub const CryptoTrailExtensionPeriod: BlockNumber = 30 * DAYS; // 1 month extension (reduced from 6 months)
-    
-    // RAG pallet constants - TESTNET VALUES (lower stake for easier testing)
-    pub const RagMinimumStake: Balance = 10_000_000_000; // 0.01 token (reduced for testnet from 0.12)
-    pub const RagDefaultTtl: BlockNumber = 30 * DAYS; // 30 days TTL (reduced from 90 days)
-    /// Treasury account for receiving slashed RAG funds
+    // RAG pallet constants - PRODUCTION VALUES
+    // Purpose: AI workflows with multi-step orchestration (instruction + resource + schema CIDs)
+    // Premium feature for complex business processes
+    pub const RagMinimumStake: Balance = 3 * UNIT; // 3.0 tokens (3_000_000_000_000 planck)
+    pub const RagDefaultTtl: BlockNumber = 180 * DAYS; // 6 months = 2_592_000 blocks
+    pub const RagExtensionPeriod: BlockNumber = 180 * DAYS; // 6 months extension = 2_592_000 blocks
+    /// Treasury account for receiving slashed RAG funds (governance & infrastructure)
     pub const RagTreasuryAccount: AccountId = AccountId::new([
         0x6d, 0x6f, 0x64, 0x6c, 0x70, 0x79, 0x2f, 0x74, // "modlpy/t"
         0x72, 0x73, 0x72, 0x79, 0x00, 0x00, 0x00, 0x00, // "rsry" + padding
@@ -735,10 +741,12 @@ impl pallet_pki::Config for Runtime {
 }
 
 impl pallet_crypto_trail::Config for Runtime {
-    type RuntimeEvent = RuntimeEvent;
-    type WeightInfo = ();
-    type DefaultTtl = CryptoTrailDefaultTtl;
-    type ExtensionPeriod = CryptoTrailExtensionPeriod;
+	type RuntimeEvent = RuntimeEvent;
+	type WeightInfo = ();
+	type Currency = Balances;
+	type MinimumStake = CryptoTrailMinimumStake;
+	type DefaultTtl = CryptoTrailDefaultTtl;
+	type ExtensionPeriod = CryptoTrailExtensionPeriod;
 }
 
 impl pallet_rag::Config for Runtime {
@@ -747,6 +755,7 @@ impl pallet_rag::Config for Runtime {
     type Currency = Balances;
     type MinimumStake = RagMinimumStake;
     type DefaultTtl = RagDefaultTtl;
+    type ExtensionPeriod = RagExtensionPeriod;
     type TreasuryAccount = RagTreasuryAccount;
 }
 

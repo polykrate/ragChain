@@ -1,3 +1,19 @@
+// Copyright (C) 2025 Tanssi
+// SPDX-License-Identifier: GPL-3.0-or-later WITH Classpath-exception-2.0
+
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+// GNU General Public License for more details.
+
+// You should have received a copy of the GNU General Public License
+// along with this program. If not, see <https://www.gnu.org/licenses/>.
+
 //! # RAG Pallet
 //!
 //! A pallet for managing RAG (Retrieval-Augmented Generation) metadata indexed by CID v1.
@@ -76,6 +92,10 @@ pub mod pallet {
 		/// Default TTL duration in blocks
 		#[pallet::constant]
 		type DefaultTtl: Get<BlockNumberFor<Self>>;
+
+		/// Extension period for metadata TTL (6 months)
+		#[pallet::constant]
+		type ExtensionPeriod: Get<BlockNumberFor<Self>>;
 	}
 
 	const STORAGE_VERSION: StorageVersion = StorageVersion::new(0);
@@ -165,6 +185,11 @@ pub mod pallet {
 			publisher: T::AccountId,
 			slashed_amount: <T::Currency as Currency<T::AccountId>>::Balance,
 		},
+		/// RAG metadata TTL has been extended
+		MetadataExtended {
+			metadata_hash: [u8; 32],
+			new_expires_at: BlockNumberFor<T>,
+		},
 	}
 
 	/// Errors that can be returned by this pallet
@@ -197,13 +222,15 @@ pub mod pallet {
 		fn on_initialize(block_number: BlockNumberFor<T>) -> Weight {
 			// Clean up expired metadata with dynamic weight calculation
 			let hashes_count = TtlCleanup::<T>::get(block_number)
-				.map(|hashes| hashes.len() as u32)
+				.map(|hashes| hashes.len() as u64)
 				.unwrap_or(0);
 			
 			Self::cleanup_expired_metadata(block_number);
 			
-			// Use WeightInfo for proper weight calculation
-			T::WeightInfo::on_initialize_cleanup(hashes_count)
+			// Weight: base cost + per metadata cleanup cost
+			// Cleanup involves: RagStorage read/remove + TtlCleanup cleanup + event
+			// Based on remove_metadata benchmark: ~33.5µs per item
+			Weight::from_parts(10_000 + (hashes_count * 35_000), 0)
 		}
 	}
 
@@ -334,6 +361,53 @@ pub mod pallet {
 
 		Ok(().into())
 	}
+
+		/// Extend RAG metadata TTL by 6 months
+		#[pallet::call_index(3)]
+		#[pallet::weight(T::WeightInfo::remove_metadata())]
+		pub fn extend_metadata(
+			origin: OriginFor<T>,
+			metadata_hash: [u8; 32],
+		) -> DispatchResultWithPostInfo {
+			let who = ensure_signed(origin)?;
+
+			// Check if metadata exists
+			let mut metadata = RagStorage::<T>::get(&metadata_hash).ok_or(Error::<T>::MetadataNotFound)?;
+
+			// Only publisher can extend their metadata
+			ensure!(metadata.publisher == who, Error::<T>::NotPublisher);
+
+			// Remove old TTL cleanup entry
+			TtlCleanup::<T>::try_mutate(&metadata.expires_at, |maybe_hashes| {
+				if let Some(hashes) = maybe_hashes {
+					hashes.retain(|h| h != &metadata_hash);
+					if hashes.is_empty() {
+						*maybe_hashes = None;
+					}
+				}
+				Ok::<(), Error<T>>(())
+			}).ok(); // Ignore errors - cleanup is best effort
+
+			// Extend the TTL by 6 months
+			let new_expires_at = metadata.expires_at
+				.checked_add(&T::ExtensionPeriod::get())
+				.ok_or(Error::<T>::TtlTooLarge)?;
+			metadata.expires_at = new_expires_at;
+
+			// Update the metadata
+			RagStorage::<T>::insert(&metadata_hash, &metadata);
+
+			// Schedule new TTL cleanup
+			Self::schedule_ttl_cleanup(&metadata_hash, new_expires_at)?;
+
+			// Emit event
+			Self::deposit_event(Event::MetadataExtended {
+				metadata_hash,
+				new_expires_at,
+			});
+
+			Ok(().into())
+		}
 
 			/// Slash RAG metadata (sudo only)
 	#[pallet::call_index(2)]
