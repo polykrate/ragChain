@@ -146,7 +146,8 @@ Real benchmarks on standard hardware:
 **RAG Workflows:**
 - Minimum Stake: `3.0 RAG` (3 UNIT)
 - Default TTL: `180 days` (777,600 blocks)
-- Extension Period: `0 days` (disabled - fixed 180 days)
+- Extension Period: `180 days` (777,600 blocks)
+- Max Extensions: **Unlimited** (extendable indefinitely)
 
 **PKI:**
 - Minimum Stake: `0.01 RAG` (10 MILLIUNIT)
